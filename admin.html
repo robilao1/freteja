@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FreteJá — Painel Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --brand:#FF5C1A;--brand-dark:#CC4200;--brand-light:#FFF1EB;
+    --surface:#FFFFFF;--surface2:#F5F4F1;--surface3:#EDECE8;
+    --text:#1A1917;--text2:#6B6860;--text3:#A5A49F;
+    --border:rgba(26,25,23,0.1);
+    --online:#16A34A;--online-bg:#DCFCE7;
+    --danger:#DC2626;--danger-bg:#FEE2E2;
+    --warning:#D97706;--warning-bg:#FEF3C7;
+    --purple:#7C3AED;--purple-bg:#F3E8FF;
+    --shadow:0 4px 24px rgba(0,0,0,0.10);
+    --shadow-sm:0 2px 8px rgba(0,0,0,0.07);
+    --radius:16px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{min-height:100vh;font-family:'DM Sans',sans-serif;background:var(--surface2);}
+
+  /* LOGIN ADMIN */
+  #login-admin{position:fixed;inset:0;background:#0F0E0C;z-index:300;display:flex;align-items:center;justify-content:center;padding:24px;}
+  .login-box{background:white;border-radius:24px;padding:32px;width:100%;max-width:380px;}
+  .login-logo{font-family:'Syne',sans-serif;font-weight:800;font-size:28px;color:var(--brand);text-align:center;margin-bottom:4px;}
+  .login-logo span{color:var(--text);}
+  .login-sub{text-align:center;font-size:13px;color:var(--text3);margin-bottom:24px;}
+  .login-field{margin-bottom:14px;}
+  .login-field label{display:block;font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
+  .login-field input{width:100%;padding:11px 14px;border:1.5px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:border-color .2s;}
+  .login-field input:focus{border-color:var(--brand);}
+  .btn-login-admin{width:100%;padding:13px;border-radius:12px;border:none;background:var(--brand);color:white;font-family:'Syne',sans-serif;font-weight:700;font-size:15px;cursor:pointer;margin-top:4px;}
+  .btn-login-admin:hover{background:var(--brand-dark);}
+  .login-error{background:var(--danger-bg);color:var(--danger);font-size:13px;padding:10px 14px;border-radius:10px;margin-bottom:14px;display:none;}
+  .login-error.show{display:block;}
+
+  /* HEADER */
+  #header{position:sticky;top:0;z-index:100;background:rgba(255,255,255,0.97);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:0 24px;height:60px;display:flex;align-items:center;justify-content:space-between;}
+  .logo{font-family:'Syne',sans-serif;font-weight:800;font-size:20px;color:var(--brand);}
+  .logo span{color:var(--text);}
+  .admin-badge{background:var(--purple-bg);color:var(--purple);font-size:11px;font-weight:700;padding:3px 10px;border-radius:100px;margin-left:8px;}
+  .header-right{display:flex;align-items:center;gap:12px;}
+  .btn-sair-admin{background:none;border:1.5px solid var(--border);color:var(--text2);font-family:'DM Sans',sans-serif;font-size:13px;padding:7px 14px;border-radius:100px;cursor:pointer;}
+  .btn-sair-admin:hover{border-color:var(--danger);color:var(--danger);}
+
+  /* STATS */
+  #stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:20px 24px;background:white;border-bottom:1px solid var(--border);}
+  .scard{background:var(--surface2);border-radius:14px;padding:16px;text-align:center;}
+  .scard .snum{font-family:'Syne',sans-serif;font-weight:800;font-size:26px;color:var(--text);}
+  .scard .slbl{font-size:11px;color:var(--text3);margin-top:4px;}
+  .scard.pendente{background:var(--warning-bg);}.scard.pendente .snum{color:var(--warning);}
+  .scard.aprovado{background:var(--online-bg);}.scard.aprovado .snum{color:var(--online);}
+  .scard.reprovado{background:var(--danger-bg);}.scard.reprovado .snum{color:var(--danger);}
+
+  /* FILTROS */
+  #filtros{display:flex;gap:8px;padding:16px 24px;background:white;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;}
+  #filtros::-webkit-scrollbar{display:none;}
+  .filtro-btn{padding:8px 18px;border-radius:100px;border:1.5px solid var(--border);background:white;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;color:var(--text2);cursor:pointer;white-space:nowrap;transition:all .2s;}
+  .filtro-btn.active{background:var(--brand);color:white;border-color:var(--brand);}
+  .filtro-btn.pendente.active{background:var(--warning);border-color:var(--warning);}
+  .filtro-btn.aprovado.active{background:var(--online);border-color:var(--online);}
+  .filtro-btn.reprovado.active{background:var(--danger);border-color:var(--danger);}
+
+  /* BUSCA */
+  #busca-bar{padding:12px 24px;background:white;border-bottom:1px solid var(--border);display:flex;gap:10px;}
+  #busca-bar input{flex:1;padding:10px 16px;border:1.5px solid var(--border);border-radius:100px;font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:border-color .2s;}
+  #busca-bar input:focus{border-color:var(--brand);}
+
+  /* LISTA */
+  #lista{padding:20px 24px;display:flex;flex-direction:column;gap:14px;max-width:900px;margin:0 auto;}
+
+  /* CARD FRETANTE */
+  .fcard{background:white;border-radius:var(--radius);box-shadow:var(--shadow-sm);border:1px solid var(--border);overflow:hidden;transition:box-shadow .2s;}
+  .fcard:hover{box-shadow:var(--shadow);}
+  .fcard.pendente-card{border-left:4px solid var(--warning);}
+  .fcard.aprovado-card{border-left:4px solid var(--online);}
+  .fcard.reprovado-card{border-left:4px solid var(--danger);}
+
+  .fcard-header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px 12px;}
+  .fcard-pessoa{display:flex;align-items:center;gap:14px;}
+  .fcard-avatar{width:48px;height:48px;border-radius:50%;background:var(--brand-light);display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:700;font-size:16px;color:var(--brand);flex-shrink:0;}
+  .fcard-nome{font-family:'Syne',sans-serif;font-weight:700;font-size:16px;color:var(--text);}
+  .fcard-sub{font-size:12px;color:var(--text3);margin-top:2px;}
+  .status-pill{font-size:11px;font-weight:700;padding:5px 12px;border-radius:100px;}
+  .status-pendente{background:var(--warning-bg);color:var(--warning);}
+  .status-aprovado{background:var(--online-bg);color:var(--online);}
+  .status-reprovado{background:var(--danger-bg);color:var(--danger);}
+
+  /* DADOS */
+  .fcard-dados{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 20px 14px;}
+  .dado-item{background:var(--surface2);border-radius:10px;padding:10px 12px;}
+  .dado-label{font-size:10px;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.4px;}
+  .dado-valor{font-size:13px;color:var(--text);font-weight:500;margin-top:3px;}
+
+  /* DOCUMENTOS */
+  .fcard-docs{padding:0 20px 14px;}
+  .docs-title{font-size:12px;font-weight:600;color:var(--text2);margin-bottom:8px;text-transform:uppercase;letter-spacing:.4px;}
+  .docs-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+  .doc-item{border:1px solid var(--border);border-radius:10px;overflow:hidden;cursor:pointer;transition:all .2s;}
+  .doc-item:hover{border-color:var(--brand);box-shadow:0 2px 8px rgba(255,92,26,.15);}
+  .doc-thumb{width:100%;height:80px;object-fit:cover;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:28px;}
+  .doc-thumb img{width:100%;height:80px;object-fit:cover;}
+  .doc-label{font-size:10px;color:var(--text2);padding:6px 8px;font-weight:500;text-align:center;}
+  .doc-pdf{background:var(--surface2);height:80px;display:flex;align-items:center;justify-content:center;font-size:28px;}
+
+  /* AÇÕES */
+  .fcard-acoes{display:flex;gap:10px;padding:14px 20px;border-top:1px solid var(--border);}
+  .btn-aprovar{flex:2;padding:11px;border-radius:12px;border:none;background:var(--online);color:white;font-family:'Syne',sans-serif;font-weight:700;font-size:14px;cursor:pointer;transition:all .2s;}
+  .btn-aprovar:hover{background:#15803D;}
+  .btn-reprovar{flex:1;padding:11px;border-radius:12px;border:none;background:var(--danger-bg);color:var(--danger);font-family:'Syne',sans-serif;font-weight:700;font-size:14px;cursor:pointer;transition:all .2s;border:1.5px solid #FECACA;}
+  .btn-reprovar:hover{background:var(--danger);color:white;}
+  .btn-pendente{flex:1;padding:11px;border-radius:12px;border:none;background:var(--warning-bg);color:var(--warning);font-family:'DM Sans',sans-serif;font-weight:500;font-size:13px;cursor:pointer;border:1.5px solid #FDE68A;}
+  .btn-pendente:hover{background:var(--warning);color:white;}
+  .btn-whatsapp{flex:1;padding:11px;border-radius:12px;border:none;background:#25D366;color:white;font-family:'DM Sans',sans-serif;font-weight:500;font-size:13px;cursor:pointer;transition:all .2s;}
+  .btn-whatsapp:hover{background:#128C7E;}
+
+  /* MODAL REPROVAÇÃO */
+  #modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:200;display:none;align-items:flex-end;justify-content:center;}
+  #modal-overlay.open{display:flex;}
+  #modal-box{background:white;border-radius:24px 24px 0 0;width:100%;max-width:500px;padding:24px;animation:slideUp .3s ease;}
+  @keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+  .modal-title{font-family:'Syne',sans-serif;font-weight:700;font-size:18px;color:var(--text);margin-bottom:6px;}
+  .modal-sub{font-size:13px;color:var(--text2);margin-bottom:16px;}
+  .motivos-grid{display:flex;flex-direction:column;gap:8px;margin-bottom:16px;}
+  .motivo-btn{padding:12px 16px;border-radius:12px;border:1.5px solid var(--border);background:white;font-family:'DM Sans',sans-serif;font-size:13px;color:var(--text);cursor:pointer;text-align:left;transition:all .2s;}
+  .motivo-btn:hover,.motivo-btn.selected{border-color:var(--danger);background:var(--danger-bg);color:var(--danger);}
+  .modal-textarea{width:100%;border:1.5px solid var(--border);border-radius:12px;padding:12px;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--text);resize:none;outline:none;min-height:80px;margin-bottom:16px;}
+  .modal-textarea:focus{border-color:var(--danger);}
+  .modal-btns{display:grid;grid-template-columns:1fr 2fr;gap:10px;}
+  .btn-cancelar-modal{background:var(--surface2);border:none;border-radius:12px;padding:13px;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--text2);cursor:pointer;}
+  .btn-confirmar-reprovacao{background:var(--danger);border:none;border-radius:12px;padding:13px;font-family:'Syne',sans-serif;font-weight:700;font-size:14px;color:white;cursor:pointer;}
+
+  /* MODAL VISUALIZAR DOC */
+  #doc-modal{position:fixed;inset:0;background:rgba(0,0,0,0.9);z-index:400;display:none;align-items:center;justify-content:center;}
+  #doc-modal.open{display:flex;}
+  #doc-modal img{max-width:90vw;max-height:90vh;border-radius:12px;}
+  #doc-modal-close{position:absolute;top:20px;right:20px;background:white;border:none;border-radius:50%;width:40px;height:40px;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+
+  /* EMPTY */
+  .empty{text-align:center;padding:48px 20px;color:var(--text3);}
+  .empty .eicon{font-size:40px;margin-bottom:12px;}
+
+  /* TOAST */
+  #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(16px);background:#1A1917;color:white;padding:10px 20px;border-radius:100px;font-size:13px;opacity:0;pointer-events:none;transition:all .3s;z-index:500;white-space:nowrap;}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  .spinner{width:24px;height:24px;border:3px solid rgba(255,92,26,.2);border-top-color:var(--brand);border-radius:50%;animation:spin .75s linear infinite;margin:0 auto;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  @media(max-width:600px){
+    #stats{grid-template-columns:repeat(2,1fr);}
+    .fcard-dados{grid-template-columns:repeat(2,1fr);}
+    .docs-grid{grid-template-columns:repeat(2,1fr);}
+    #lista{padding:12px 16px;}
+    #stats{padding:14px 16px;}
+    #filtros,#busca-bar{padding:12px 16px;}
+  }
+</style>
+</head>
+<body>
+
+<!-- LOGIN ADMIN -->
+<div id="login-admin">
+  <div class="login-box">
+    <div class="login-logo">Frete<span>Já</span></div>
+    <div class="login-sub">Painel Administrativo</div>
+    <div class="login-error" id="login-error"></div>
+    <div class="login-field">
+      <label>E-mail admin</label>
+      <input type="email" id="admin-email" placeholder="admin@freteja.com" autocomplete="email">
+    </div>
+    <div class="login-field">
+      <label>Senha</label>
+      <input type="password" id="admin-senha" placeholder="••••••••" onkeydown="if(event.key==='Enter')loginAdmin()">
+    </div>
+    <button class="btn-login-admin" onclick="loginAdmin()">Entrar como Admin</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- HEADER -->
+<div id="header" style="display:none">
+  <div style="display:flex;align-items:center;">
+    <div class="logo">Frete<span>Já</span></div>
+    <span class="admin-badge">ADMIN</span>
+  </div>
+  <div class="header-right">
+    <span style="font-size:13px;color:var(--text2);" id="admin-nome-header"></span>
+    <button class="btn-sair-admin" onclick="logoutAdmin()">Sair</button>
+  </div>
+</div>
+
+<!-- STATS -->
+<div id="stats" style="display:none">
+  <div class="scard pendente">
+    <div class="snum" id="s-pendente">0</div>
+    <div class="slbl">⏳ Pendentes</div>
+  </div>
+  <div class="scard aprovado">
+    <div class="snum" id="s-aprovado">0</div>
+    <div class="slbl">✅ Aprovados</div>
+  </div>
+  <div class="scard reprovado">
+    <div class="snum" id="s-reprovado">0</div>
+    <div class="slbl">❌ Reprovados</div>
+  </div>
+  <div class="scard">
+    <div class="snum" id="s-total">0</div>
+    <div class="slbl">📋 Total</div>
+  </div>
+</div>
+
+<!-- FILTROS -->
+<div id="filtros" style="display:none">
+  <button class="filtro-btn pendente active" onclick="filtrar('pendente')">⏳ Pendentes</button>
+  <button class="filtro-btn aprovado" onclick="filtrar('aprovado')">✅ Aprovados</button>
+  <button class="filtro-btn reprovado" onclick="filtrar('reprovado')">❌ Reprovados</button>
+  <button class="filtro-btn" onclick="filtrar('todos')">📋 Todos</button>
+</div>
+
+<!-- BUSCA -->
+<div id="busca-bar" style="display:none">
+  <input type="text" id="busca-input" placeholder="🔍 Buscar por nome, CPF, placa ou veículo..." oninput="buscar(this.value)">
+</div>
+
+<!-- LISTA -->
+<div id="lista"></div>
+
+<!-- MODAL REPROVAÇÃO -->
+<div id="modal-overlay" onclick="fecharModal(event)">
+  <div id="modal-box">
+    <div class="modal-title">❌ Reprovar cadastro</div>
+    <div class="modal-sub" id="modal-nome-fretante">Selecione o motivo da reprovação:</div>
+    <div class="motivos-grid">
+      <button class="motivo-btn" onclick="selecionarMotivo(this,'Documento da CNH ilegível ou inválido')">📄 CNH ilegível ou inválida</button>
+      <button class="motivo-btn" onclick="selecionarMotivo(this,'CPF/RG não confere com o cadastro')">🪪 CPF/RG não confere</button>
+      <button class="motivo-btn" onclick="selecionarMotivo(this,'Documento do veículo (CRLV) inválido ou vencido')">🚗 CRLV inválido ou vencido</button>
+      <button class="motivo-btn" onclick="selecionarMotivo(this,'Selfie não corresponde ao documento')">🤳 Selfie não corresponde</button>
+      <button class="motivo-btn" onclick="selecionarMotivo(this,'Informações divergentes entre documentos')">⚠️ Informações divergentes</button>
+      <button class="motivo-btn" onclick="selecionarMotivo(this,'Outro motivo')">✏️ Outro motivo</button>
+    </div>
+    <textarea class="modal-textarea" id="modal-obs" placeholder="Observação adicional (opcional)..."></textarea>
+    <div class="modal-btns">
+      <button class="btn-cancelar-modal" onclick="fecharModal()">Cancelar</button>
+      <button class="btn-confirmar-reprovacao" onclick="confirmarReprovacao()">Confirmar reprovação</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL VER DOCUMENTO -->
+<div id="doc-modal" onclick="fecharDocModal()">
+  <button id="doc-modal-close" onclick="fecharDocModal()">✕</button>
+  <img id="doc-modal-img" src="" alt="Documento">
+</div>
+
+<script>
+const SUPABASE_URL = 'https://oyupvzpundamcqngxtnd.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95dXB2enB1bmRhbWNxbmd4dG5kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwNjkxMjYsImV4cCI6MjA5NTY0NTEyNn0.U8LlgzjTpGtpfnbcLXYyqOTcw3fwkb2-TTo5dPpUn3c';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// Email do admin — mude para o seu email
+const ADMIN_EMAIL = 'robinsonfreitas@admin.com';
+
+let todosFretes = [], filtroAtivo = 'pendente', motivoSelecionado = '';
+let fretanteParaReprovar = null, adminUser = null;
+
+// ── LOGIN ADMIN ──────────────────────────────────────────
+async function loginAdmin() {
+  const email = document.getElementById('admin-email').value.trim();
+  const senha = document.getElementById('admin-senha').value;
+  if (!email || !senha) { showLoginError('Preencha e-mail e senha.'); return; }
+
+  const { data, error } = await sb.auth.signInWithPassword({ email, password: senha });
+  if (error) { showLoginError('E-mail ou senha incorretos.'); return; }
+
+  // Verifica se é admin pelo perfil
+  const { data: perfil } = await sb.from('perfis').select('tipo,nome').eq('user_id', data.user.id).single();
+  if (!perfil || perfil.tipo !== 'admin') {
+    await sb.auth.signOut();
+    showLoginError('Acesso negado. Esta área é restrita a administradores.');
+    return;
+  }
+
+  adminUser = data.user;
+  document.getElementById('admin-nome-header').textContent = perfil.nome || email;
+  mostrarPainel();
+}
+
+function showLoginError(msg) {
+  const el = document.getElementById('login-error');
+  el.textContent = msg;
+  el.classList.add('show');
+}
+
+async function mostrarPainel() {
+  document.getElementById('login-admin').style.display = 'none';
+  document.getElementById('header').style.display = 'flex';
+  document.getElementById('stats').style.display = 'grid';
+  document.getElementById('filtros').style.display = 'flex';
+  document.getElementById('busca-bar').style.display = 'flex';
+  await carregarFretantes();
+  escutarRealtime();
+}
+
+async function logoutAdmin() {
+  await sb.auth.signOut();
+  window.location.reload();
+}
+
+// ── VERIFICAR SESSÃO ─────────────────────────────────────
+window.addEventListener('DOMContentLoaded', async () => {
+  const { data:{ session } } = await sb.auth.getSession();
+  if (session) {
+    const { data: perfil } = await sb.from('perfis').select('tipo,nome').eq('user_id', session.user.id).single();
+    if (perfil?.tipo === 'admin') {
+      adminUser = session.user;
+      document.getElementById('admin-nome-header').textContent = perfil.nome || session.user.email;
+      mostrarPainel();
+    }
+  }
+});
+
+// ── CARREGAR FRETANTES ───────────────────────────────────
+async function carregarFretantes() {
+  const { data, error } = await sb
+    .from('fretantes')
+    .select('*, perfis(nome, telefone, user_id)')
+    .order('created_at', { ascending: false });
+
+  if (error) { console.warn(error); return; }
+  todosFretes = data || [];
+  atualizarStats();
+  renderLista(filtrarPorStatus(filtroAtivo));
+}
+
+function filtrarPorStatus(status) {
+  if (status === 'todos') return todosFretes;
+  return todosFretes.filter(f => f.status_cadastro === status);
+}
+
+function atualizarStats() {
+  document.getElementById('s-pendente').textContent = todosFretes.filter(f=>f.status_cadastro==='pendente').length;
+  document.getElementById('s-aprovado').textContent = todosFretes.filter(f=>f.status_cadastro==='aprovado').length;
+  document.getElementById('s-reprovado').textContent = todosFretes.filter(f=>f.status_cadastro==='reprovado').length;
+  document.getElementById('s-total').textContent = todosFretes.length;
+}
+
+function filtrar(status) {
+  filtroAtivo = status;
+  document.querySelectorAll('.filtro-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('busca-input').value = '';
+  renderLista(filtrarPorStatus(status));
+}
+
+function buscar(termo) {
+  if (!termo.trim()) { renderLista(filtrarPorStatus(filtroAtivo)); return; }
+  const t = termo.toLowerCase();
+  const resultado = todosFretes.filter(f =>
+    f.nome?.toLowerCase().includes(t) ||
+    f.cpf?.includes(t) ||
+    f.placa?.toLowerCase().includes(t) ||
+    f.veiculo?.toLowerCase().includes(t) ||
+    f.cnh?.includes(t)
+  );
+  renderLista(resultado);
+}
+
+// ── RENDER ───────────────────────────────────────────────
+function renderLista(lista) {
+  const el = document.getElementById('lista');
+  if (!lista || lista.length === 0) {
+    el.innerHTML = `<div class="empty"><div class="eicon">🔍</div><p>Nenhum fretante encontrado</p></div>`;
+    return;
+  }
+  el.innerHTML = '';
+  lista.forEach(f => el.appendChild(criarCard(f)));
+}
+
+function criarCard(f) {
+  const iniciais = (f.nome||'?').split(' ').slice(0,2).map(n=>n[0]).join('').toUpperCase();
+  const data = new Date(f.created_at).toLocaleDateString('pt-BR',{day:'2-digit',month:'short',year:'numeric'});
+  const status = f.status_cadastro || 'pendente';
+
+  const card = document.createElement('div');
+  card.className = `fcard ${status}-card`;
+  card.innerHTML = `
+    <div class="fcard-header">
+      <div class="fcard-pessoa">
+        <div class="fcard-avatar">${iniciais}</div>
+        <div>
+          <div class="fcard-nome">${f.nome || '—'}</div>
+          <div class="fcard-sub">Cadastro em ${data}</div>
+        </div>
+      </div>
+      <div class="status-pill status-${status}">${
+        status==='pendente'?'⏳ Pendente':status==='aprovado'?'✅ Aprovado':'❌ Reprovado'
+      }</div>
+    </div>
+
+    <div class="fcard-dados">
+      <div class="dado-item"><div class="dado-label">CPF</div><div class="dado-valor">${f.cpf||'—'}</div></div>
+      <div class="dado-item"><div class="dado-label">CNH</div><div class="dado-valor">${f.cnh||'—'}</div></div>
+      <div class="dado-item"><div class="dado-label">WhatsApp</div><div class="dado-valor">${f.whatsapp||f.telefone||'—'}</div></div>
+      <div class="dado-item"><div class="dado-label">Veículo</div><div class="dado-valor">${f.veiculo||'—'}</div></div>
+      <div class="dado-item"><div class="dado-label">Placa</div><div class="dado-valor">${f.placa||'—'}</div></div>
+      <div class="dado-item"><div class="dado-label">Nota</div><div class="dado-valor">⭐ ${f.nota||'5.0'} (${f.total_fretes||0} fretes)</div></div>
+    </div>
+
+    <div class="fcard-docs">
+      <div class="docs-title">📎 Documentos enviados</div>
+      <div class="docs-grid">
+        ${docThumb(f.doc_cnh_url, 'CNH')}
+        ${docThumb(f.doc_cpf_url, 'CPF/RG')}
+        ${docThumb(f.doc_veiculo_url, 'CRLV')}
+        ${docThumb(f.doc_foto_url, 'Selfie')}
+      </div>
+    </div>
+
+    ${f.motivo_reprovacao ? `
+    <div style="margin:0 20px 14px;background:var(--danger-bg);border-radius:10px;padding:10px 14px;font-size:12px;color:var(--danger);">
+      <strong>Motivo da reprovação:</strong> ${f.motivo_reprovacao}
+    </div>` : ''}
+
+    <div class="fcard-acoes">
+      ${status !== 'aprovado' ? `<button class="btn-aprovar" onclick="aprovar('${f.id}','${f.nome}')">✅ Aprovar cadastro</button>` : ''}
+      ${status !== 'reprovado' ? `<button class="btn-reprovar" onclick="abrirModalReprovacao('${f.id}','${f.nome}')">❌ Reprovar</button>` : ''}
+      ${status === 'aprovado' ? `<button class="btn-pendente" onclick="voltarPendente('${f.id}')">⏳ Pendente</button>` : ''}
+      ${f.whatsapp || f.telefone ? `<button class="btn-whatsapp" onclick="abrirWhatsapp('${f.whatsapp||f.telefone}','${f.nome}')">💬 WhatsApp</button>` : ''}
+    </div>`;
+
+  return card;
+}
+
+function docThumb(url, label) {
+  if (!url) return `<div class="doc-item"><div class="doc-thumb" style="background:var(--surface2);display:flex;align-items:center;justify-content:center;height:80px;font-size:24px;">📎</div><div class="doc-label">${label}<br><span style="color:var(--danger);font-size:10px;">Não enviado</span></div></div>`;
+  const isPdf = url.toLowerCase().includes('.pdf');
+  return `<div class="doc-item" onclick="verDoc('${url}','${isPdf}')">
+    ${isPdf
+      ? `<div class="doc-pdf">📄</div>`
+      : `<img src="${url}" alt="${label}" style="width:100%;height:80px;object-fit:cover;" onerror="this.parentElement.innerHTML='<div style=height:80px;display:flex;align-items:center;justify-content:center;font-size:24px;background:var(--surface2)>📄</div>'">`
+    }
+    <div class="doc-label">${label}</div>
+  </div>`;
+}
+
+// ── AÇÕES ────────────────────────────────────────────────
+async function aprovar(id, nome) {
+  if (!confirm(`Aprovar o cadastro de ${nome}?`)) return;
+  await sb.from('fretantes').update({ status_cadastro: 'aprovado', motivo_reprovacao: null }).eq('id', id);
+  showToast(`✅ ${nome} aprovado com sucesso!`);
+  await carregarFretantes();
+}
+
+async function voltarPendente(id) {
+  await sb.from('fretantes').update({ status_cadastro: 'pendente' }).eq('id', id);
+  showToast('⏳ Cadastro voltou para pendente.');
+  await carregarFretantes();
+}
+
+function abrirModalReprovacao(id, nome) {
+  fretanteParaReprovar = id;
+  motivoSelecionado = '';
+  document.getElementById('modal-nome-fretante').textContent = `Reprovar cadastro de ${nome}:`;
+  document.getElementById('modal-obs').value = '';
+  document.querySelectorAll('.motivo-btn').forEach(b => b.classList.remove('selected'));
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function selecionarMotivo(btn, motivo) {
+  motivoSelecionado = motivo;
+  document.querySelectorAll('.motivo-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+}
+
+async function confirmarReprovacao() {
+  if (!motivoSelecionado) { showToast('Selecione um motivo!'); return; }
+  const obs = document.getElementById('modal-obs').value.trim();
+  const motivo = motivoSelecionado + (obs ? ': ' + obs : '');
+  await sb.from('fretantes').update({ status_cadastro: 'reprovado', motivo_reprovacao: motivo }).eq('id', fretanteParaReprovar);
+  document.getElementById('modal-overlay').classList.remove('open');
+  showToast('❌ Cadastro reprovado.');
+  await carregarFretantes();
+}
+
+function fecharModal(e) {
+  if (e && e.target !== document.getElementById('modal-overlay')) return;
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+
+function abrirWhatsapp(tel, nome) {
+  const num = tel.replace(/\D/g,'');
+  const msg = encodeURIComponent(`Olá ${nome.split(' ')[0]}! Aqui é o time FreteJá. Temos um retorno sobre seu cadastro.`);
+  window.open(`https://wa.me/55${num}?text=${msg}`, '_blank');
+}
+
+function verDoc(url, isPdf) {
+  if (isPdf === 'true' || isPdf === true) { window.open(url, '_blank'); return; }
+  document.getElementById('doc-modal-img').src = url;
+  document.getElementById('doc-modal').classList.add('open');
+}
+
+function fecharDocModal() {
+  document.getElementById('doc-modal').classList.remove('open');
+}
+
+// ── REALTIME ─────────────────────────────────────────────
+function escutarRealtime() {
+  sb.channel('admin-fretantes')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'fretantes' }, async () => {
+      await carregarFretantes();
+    })
+    .subscribe();
+}
+
+// ── HELPERS ──────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>FreteJá — Meu Painel</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --brand:#FF5C1A;--brand-dark:#CC4200;--brand-light:#FFF1EB;
+    --surface:#FFFFFF;--surface2:#F5F4F1;--surface3:#EDECE8;
+    --text:#1A1917;--text2:#6B6860;--text3:#A5A49F;
+    --border:rgba(26,25,23,0.1);
+    --online:#16A34A;--online-bg:#DCFCE7;
+    --shadow:0 4px 24px rgba(0,0,0,0.10);
+    --shadow-sm:0 2px 8px rgba(0,0,0,0.07);
+    --radius:16px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{min-height:100vh;font-family:'DM Sans',sans-serif;background:var(--surface2);}
+
+  /* HEADER */
+  #header{position:sticky;top:0;z-index:100;background:rgba(255,255,255,0.97);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:0 20px;height:58px;display:flex;align-items:center;justify-content:space-between;}
+  .back-btn{width:36px;height:36px;border-radius:50%;background:var(--surface2);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+  .back-btn:hover{background:var(--surface3);}
+  .page-title{font-family:'Syne',sans-serif;font-weight:700;font-size:17px;color:var(--text);}
+  .logo{font-family:'Syne',sans-serif;font-weight:700;font-size:20px;color:var(--brand);}
+  .logo span{color:var(--text);}
+
+  /* LOADING */
+  #loading{position:fixed;inset:0;background:var(--surface2);z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;}
+  .logo-big{font-family:'Syne',sans-serif;font-weight:800;font-size:32px;color:var(--brand);}
+  .logo-big span{color:var(--text);}
+  .spinner{width:26px;height:26px;border:3px solid rgba(255,92,26,.2);border-top-color:var(--brand);border-radius:50%;animation:spin .75s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* HERO CARD */
+  #hero{background:linear-gradient(135deg,#FF5C1A 0%,#CC4200 100%);padding:24px 20px 28px;color:white;}
+  .hero-top{display:flex;align-items:center;gap:16px;margin-bottom:24px;}
+  .hero-avatar{width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,0.2);border:3px solid rgba(255,255,255,0.4);display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:700;font-size:22px;color:white;flex-shrink:0;}
+  .hero-info h2{font-family:'Syne',sans-serif;font-weight:700;font-size:20px;}
+  .hero-info .veiculo{font-size:13px;opacity:.8;margin-top:2px;}
+  .hero-info .placa{display:inline-block;background:rgba(255,255,255,0.2);font-size:11px;font-weight:600;padding:2px 8px;border-radius:6px;margin-top:4px;letter-spacing:1px;}
+  .online-status{display:flex;align-items:center;gap:6px;font-size:12px;opacity:.9;margin-top:6px;}
+  .online-dot-hero{width:8px;height:8px;border-radius:50%;background:#4ADE80;}
+
+  .hero-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+  .hstat{background:rgba(255,255,255,0.15);border-radius:14px;padding:14px;text-align:center;}
+  .hstat .hnum{font-family:'Syne',sans-serif;font-weight:800;font-size:24px;}
+  .hstat .hlbl{font-size:11px;opacity:.8;margin-top:3px;}
+
+  /* SEÇÕES */
+  .section{padding:20px 16px 0;}
+  .section-title{font-family:'Syne',sans-serif;font-weight:700;font-size:15px;color:var(--text);margin-bottom:12px;display:flex;align-items:center;gap:8px;}
+
+  /* GANHOS */
+  .ganhos-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;}
+  .ganho-card{background:var(--surface);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow-sm);border:1px solid var(--border);}
+  .ganho-card .gval{font-family:'Syne',sans-serif;font-weight:700;font-size:20px;color:var(--text);}
+  .ganho-card .glbl{font-size:11px;color:var(--text3);margin-top:4px;}
+  .ganho-card.destaque{background:var(--brand-light);border-color:rgba(255,92,26,.2);}
+  .ganho-card.destaque .gval{color:var(--brand);}
+
+  /* GRÁFICO DE BARRAS SIMPLES */
+  .bar-chart{background:var(--surface);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow-sm);border:1px solid var(--border);margin-bottom:16px;}
+  .bar-chart-title{font-size:12px;color:var(--text3);margin-bottom:14px;font-weight:500;}
+  .bars{display:flex;align-items:flex-end;gap:8px;height:80px;}
+  .bar-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;}
+  .bar{width:100%;background:var(--brand);border-radius:4px 4px 0 0;transition:height .5s ease;min-height:4px;}
+  .bar.zero{background:var(--surface3);}
+  .bar-label{font-size:10px;color:var(--text3);}
+  .bar-val{font-size:10px;color:var(--text2);font-weight:500;}
+
+  /* AVALIAÇÕES */
+  .nota-resumo{background:var(--surface);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow-sm);border:1px solid var(--border);display:flex;align-items:center;gap:16px;margin-bottom:12px;}
+  .nota-big{font-family:'Syne',sans-serif;font-weight:800;font-size:48px;color:var(--brand);line-height:1;}
+  .nota-detalhes{flex:1;}
+  .nota-estrelas{color:#F59E0B;font-size:18px;margin-bottom:4px;}
+  .nota-total{font-size:12px;color:var(--text3);}
+  .barras-nota{display:flex;flex-direction:column;gap:4px;margin-top:8px;}
+  .barra-nota-item{display:flex;align-items:center;gap:8px;}
+  .barra-nota-label{font-size:11px;color:var(--text3);width:12px;text-align:right;}
+  .barra-nota-track{flex:1;height:6px;background:var(--surface2);border-radius:100px;overflow:hidden;}
+  .barra-nota-fill{height:100%;background:#F59E0B;border-radius:100px;transition:width .6s ease;}
+  .barra-nota-count{font-size:11px;color:var(--text3);width:20px;}
+
+  /* LISTA AVALIAÇÕES */
+  .av-card{background:var(--surface);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow-sm);border:1px solid var(--border);margin-bottom:10px;}
+  .av-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+  .av-cliente{display:flex;align-items:center;gap:8px;}
+  .av-avatar{width:32px;height:32px;border-radius:50%;background:var(--brand-light);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;color:var(--brand);flex-shrink:0;}
+  .av-nome{font-size:13px;font-weight:500;color:var(--text);}
+  .av-data{font-size:11px;color:var(--text3);}
+  .av-stars{color:#F59E0B;font-size:13px;}
+  .av-comentario{font-size:13px;color:var(--text2);line-height:1.4;margin-top:4px;}
+  .sem-comentario{font-size:12px;color:var(--text3);font-style:italic;}
+
+  /* PERFIL EDIT */
+  .perfil-card{background:var(--surface);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow-sm);border:1px solid var(--border);margin-bottom:10px;}
+  .perfil-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);}
+  .perfil-row:last-child{border-bottom:none;}
+  .perfil-label{font-size:12px;color:var(--text3);font-weight:500;}
+  .perfil-valor{font-size:14px;color:var(--text);font-weight:400;}
+  .btn-editar{background:var(--surface2);border:1px solid var(--border);color:var(--text2);font-family:'DM Sans',sans-serif;font-size:12px;padding:5px 12px;border-radius:100px;cursor:pointer;transition:all .2s;}
+  .btn-editar:hover{border-color:var(--brand);color:var(--brand);}
+
+  .btn-sair{width:100%;padding:13px;border-radius:14px;border:1.5px solid #FECACA;background:white;color:#991B1B;font-family:'Syne',sans-serif;font-weight:700;font-size:14px;cursor:pointer;margin-top:4px;transition:all .2s;}
+  .btn-sair:hover{background:#FEE2E2;}
+
+  .spacer{height:32px;}
+
+  /* TOAST */
+  #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(16px);background:#1A1917;color:white;padding:10px 20px;border-radius:100px;font-size:13px;opacity:0;pointer-events:none;transition:all .3s;z-index:400;white-space:nowrap;}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#FF5C1A">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FreteJá">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(()=>{});
+    }
+  </script>
+</head>
+<body>
+
+<div id="loading">
+  <div class="logo-big">Frete<span>Já</span></div>
+  <div class="spinner"></div>
+</div>
+
+<div id="toast"></div>
+
+<div id="header">
+  <div style="display:flex;align-items:center;gap:12px;">
+    <button class="back-btn" onclick="window.location.href='frete-fretante.html'">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="page-title">Meu Painel</div>
+  </div>
+  <div class="logo">Frete<span>Já</span></div>
+</div>
+
+<!-- HERO -->
+<div id="hero">
+  <div class="hero-top">
+    <div class="hero-avatar" id="hero-avatar">?</div>
+    <div class="hero-info">
+      <h2 id="hero-nome">Carregando...</h2>
+      <div class="veiculo" id="hero-veiculo">—</div>
+      <div class="placa" id="hero-placa">—</div>
+      <div class="online-status" id="hero-status">
+        <div class="online-dot-hero"></div> Online agora
+      </div>
+    </div>
+  </div>
+  <div class="hero-stats">
+    <div class="hstat">
+      <div class="hnum" id="h-fretes">0</div>
+      <div class="hlbl">Fretes total</div>
+    </div>
+    <div class="hstat">
+      <div class="hnum" id="h-nota">5.0</div>
+      <div class="hlbl">Nota média</div>
+    </div>
+    <div class="hstat">
+      <div class="hnum" id="h-avs">0</div>
+      <div class="hlbl">Avaliações</div>
+    </div>
+  </div>
+</div>
+
+<!-- GANHOS -->
+<div class="section">
+  <div class="section-title">💰 Ganhos</div>
+  <div class="ganhos-grid">
+    <div class="ganho-card destaque">
+      <div class="gval" id="g-mes">R$ 0</div>
+      <div class="glbl">Este mês</div>
+    </div>
+    <div class="ganho-card">
+      <div class="gval" id="g-semana">R$ 0</div>
+      <div class="glbl">Esta semana</div>
+    </div>
+    <div class="ganho-card">
+      <div class="gval" id="g-hoje">R$ 0</div>
+      <div class="glbl">Hoje</div>
+    </div>
+    <div class="ganho-card">
+      <div class="gval" id="g-total">R$ 0</div>
+      <div class="glbl">Total histórico</div>
+    </div>
+  </div>
+
+  <!-- GRÁFICO ÚLTIMOS 7 DIAS -->
+  <div class="bar-chart">
+    <div class="bar-chart-title">Fretes nos últimos 7 dias</div>
+    <div class="bars" id="bar-chart"></div>
+  </div>
+</div>
+
+<!-- AVALIAÇÕES -->
+<div class="section">
+  <div class="section-title">⭐ Avaliações recebidas</div>
+  <div class="nota-resumo">
+    <div class="nota-big" id="nota-big">5.0</div>
+    <div class="nota-detalhes">
+      <div class="nota-estrelas" id="nota-estrelas">★★★★★</div>
+      <div class="nota-total" id="nota-total">0 avaliações</div>
+      <div class="barras-nota" id="barras-nota"></div>
+    </div>
+  </div>
+  <div id="lista-avaliacoes"></div>
+</div>
+
+<!-- PERFIL -->
+<div class="section">
+  <div class="section-title">👤 Meu perfil</div>
+  <div class="perfil-card" id="perfil-card"></div>
+  <button class="btn-sair" onclick="fazerLogout()">Sair da conta</button>
+</div>
+
+<div class="spacer"></div>
+
+<script>
+const SUPABASE_URL = 'https://oyupvzpundamcqngxtnd.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95dXB2enB1bmRhbWNxbmd4dG5kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwNjkxMjYsImV4cCI6MjA5NTY0NTEyNn0.U8LlgzjTpGtpfnbcLXYyqOTcw3fwkb2-TTo5dPpUn3c';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let usuarioId = null, fretanteId = null, fretanteData = null;
+
+window.addEventListener('DOMContentLoaded', async () => {
+  const { data:{ session } } = await sb.auth.getSession();
+  if (!session) { window.location.href = 'auth.html'; return; }
+  usuarioId = session.user.id;
+
+  const { data: perfil } = await sb.from('perfis').select('id,nome,tipo,telefone').eq('user_id', usuarioId).single();
+  if (perfil?.tipo !== 'fretante') { window.location.href = 'frete-cliente.html'; return; }
+
+  const { data: fr } = await sb.from('fretantes').select('*').eq('perfil_id', perfil.id).single();
+  fretanteData = fr;
+  fretanteId = fr?.id;
+
+  renderHero(fr, perfil);
+  renderPerfil(fr, perfil);
+  await carregarFretes(fr?.id);
+  await carregarAvaliacoes(fr?.id);
+  esconderLoading();
+});
+
+function renderHero(fr, perfil) {
+  const nome = fr?.nome || perfil?.nome || 'Fretante';
+  const iniciais = nome.split(' ').slice(0,2).map(n=>n[0]).join('').toUpperCase();
+  document.getElementById('hero-avatar').textContent = iniciais;
+  document.getElementById('hero-nome').textContent = nome;
+  document.getElementById('hero-veiculo').textContent = fr?.veiculo || '—';
+  document.getElementById('hero-placa').textContent = fr?.placa || '—';
+  document.getElementById('h-fretes').textContent = fr?.total_fretes || 0;
+  document.getElementById('h-nota').textContent = fr?.nota || '5.0';
+  const online = fr?.online;
+  document.getElementById('hero-status').innerHTML = online
+    ? '<div class="online-dot-hero"></div> Online agora'
+    : '<span style="opacity:.6">● Offline</span>';
+}
+
+function renderPerfil(fr, perfil) {
+  const card = document.getElementById('perfil-card');
+  card.innerHTML = `
+    <div class="perfil-row"><span class="perfil-label">Nome</span><span class="perfil-valor">${fr?.nome || '—'}</span></div>
+    <div class="perfil-row"><span class="perfil-label">Telefone</span><span class="perfil-valor">${perfil?.telefone || '—'}</span></div>
+    <div class="perfil-row"><span class="perfil-label">Veículo</span><span class="perfil-valor">${fr?.veiculo || '—'}</span></div>
+    <div class="perfil-row"><span class="perfil-label">Placa</span><span class="perfil-valor">${fr?.placa || '—'}</span></div>
+    <div class="perfil-row"><span class="perfil-label">Fretes realizados</span><span class="perfil-valor">${fr?.total_fretes || 0}</span></div>
+    <div class="perfil-row"><span class="perfil-label">Membro desde</span><span class="perfil-valor">${new Date(fr?.created_at||Date.now()).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</span></div>`;
+}
+
+async function carregarFretes(fretanteId) {
+  if (!fretanteId) return;
+  const { data: fretes } = await sb.from('fretes').select('*').eq('fretante_id', fretanteId);
+  if (!fretes) return;
+
+  const concluidos = fretes.filter(f => f.status === 'concluido');
+  const agora = new Date();
+
+  // Ganhos
+  const calcGanho = (lista) => lista.reduce((s,f) => s + (f.valor || 0), 0);
+  const fMes = concluidos.filter(f => { const d=new Date(f.created_at); return d.getMonth()===agora.getMonth()&&d.getFullYear()===agora.getFullYear(); });
+  const fSemana = concluidos.filter(f => { const d=new Date(f.created_at); const diff=(agora-d)/86400000; return diff<=7; });
+  const fHoje = concluidos.filter(f => new Date(f.created_at).toDateString()===agora.toDateString());
+
+  document.getElementById('g-mes').textContent = 'R$ '+calcGanho(fMes).toFixed(2);
+  document.getElementById('g-semana').textContent = 'R$ '+calcGanho(fSemana).toFixed(2);
+  document.getElementById('g-hoje').textContent = 'R$ '+calcGanho(fHoje).toFixed(2);
+  document.getElementById('g-total').textContent = 'R$ '+calcGanho(concluidos).toFixed(2);
+
+  // Gráfico 7 dias
+  renderBarChart(fretes);
+}
+
+function renderBarChart(fretes) {
+  const dias = [];
+  const agora = new Date();
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(agora);
+    d.setDate(d.getDate() - i);
+    const label = d.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','');
+    const count = fretes.filter(f => new Date(f.created_at).toDateString() === d.toDateString()).length;
+    dias.push({ label, count });
+  }
+  const max = Math.max(...dias.map(d=>d.count), 1);
+  const chart = document.getElementById('bar-chart');
+  chart.innerHTML = dias.map(d => `
+    <div class="bar-item">
+      <div class="bar-val">${d.count || ''}</div>
+      <div class="bar ${d.count===0?'zero':''}" style="height:${Math.max((d.count/max)*64,4)}px"></div>
+      <div class="bar-label">${d.label}</div>
+    </div>`).join('');
+}
+
+async function carregarAvaliacoes(fretanteId) {
+  if (!fretanteId) return;
+  const { data: avs } = await sb
+    .from('avaliacoes')
+    .select('*, perfis(nome)')
+    .eq('fretante_id', fretanteId)
+    .order('created_at', { ascending: false });
+
+  if (!avs || avs.length === 0) {
+    document.getElementById('lista-avaliacoes').innerHTML = `<div style="text-align:center;padding:24px;color:var(--text3);font-size:13px;">Nenhuma avaliação ainda</div>`;
+    return;
+  }
+
+  // Nota média e distribuição
+  const media = avs.reduce((s,a)=>s+a.nota,0)/avs.length;
+  document.getElementById('nota-big').textContent = media.toFixed(1);
+  document.getElementById('h-nota').textContent = media.toFixed(1);
+  document.getElementById('h-avs').textContent = avs.length;
+  document.getElementById('nota-estrelas').textContent = '★'.repeat(Math.round(media)) + '☆'.repeat(5-Math.round(media));
+  document.getElementById('nota-total').textContent = avs.length + ' avaliação' + (avs.length>1?'es':'');
+
+  // Barras de distribuição
+  const dist = [5,4,3,2,1].map(n => ({ n, count: avs.filter(a=>a.nota===n).length }));
+  document.getElementById('barras-nota').innerHTML = dist.map(d => `
+    <div class="barra-nota-item">
+      <div class="barra-nota-label">${d.n}</div>
+      <div class="barra-nota-track"><div class="barra-nota-fill" style="width:${avs.length>0?(d.count/avs.length)*100:0}%"></div></div>
+      <div class="barra-nota-count">${d.count}</div>
+    </div>`).join('');
+
+  // Lista
+  const lista = document.getElementById('lista-avaliacoes');
+  lista.innerHTML = avs.map(a => {
+    const nome = a.perfis?.nome || 'Cliente';
+    const iniciais = nome.split(' ').slice(0,2).map(n=>n[0]).join('').toUpperCase();
+    const data = new Date(a.created_at).toLocaleDateString('pt-BR',{day:'2-digit',month:'short'});
+    return `<div class="av-card">
+      <div class="av-card-header">
+        <div class="av-cliente">
+          <div class="av-avatar">${iniciais}</div>
+          <div class="av-nome">${nome}</div>
+        </div>
+        <div style="text-align:right">
+          <div class="av-stars">${'★'.repeat(a.nota)}${'☆'.repeat(5-a.nota)}</div>
+          <div class="av-data">${data}</div>
+        </div>
+      </div>
+      ${a.comentario
+        ? `<div class="av-comentario">"${a.comentario}"</div>`
+        : `<div class="sem-comentario">Sem comentário</div>`}
+    </div>`;
+  }).join('');
+}
+
+async function fazerLogout() {
+  if (!confirm('Deseja sair da sua conta?')) return;
+  await sb.auth.signOut();
+  window.location.href = 'index.html';
+}
+
+function esconderLoading() {
+  const el = document.getElementById('loading');
+  el.style.opacity='0';
+  setTimeout(()=>el.style.display='none',500);
+}
+
+function showToast(msg) {
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3000);
+}
+</script>
+</body>
+</html>

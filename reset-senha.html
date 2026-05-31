@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FreteJá — Redefinir senha</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'DM Sans',sans-serif;background:#0F0E0C;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;}
+  .bg-glow{position:fixed;inset:0;pointer-events:none;}
+  .bg-glow::before{content:'';position:absolute;top:-10%;left:-10%;width:55%;height:55%;background:radial-gradient(circle,rgba(255,92,26,.18) 0%,transparent 70%);}
+  .box{background:white;border-radius:24px;padding:32px;width:100%;max-width:400px;position:relative;z-index:1;box-shadow:0 8px 40px rgba(0,0,0,0.2);}
+  .logo{font-family:'Syne',sans-serif;font-weight:800;font-size:32px;color:#FF5C1A;text-align:center;margin-bottom:4px;}
+  .logo span{color:#1A1917;}
+  .sub{text-align:center;font-size:13px;color:#A5A49F;margin-bottom:28px;}
+  .field{margin-bottom:16px;}
+  .field label{display:block;font-size:11px;font-weight:600;color:#6B6860;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
+  .field input{width:100%;padding:12px 16px;border:1.5px solid rgba(26,25,23,0.12);border-radius:12px;font-family:'DM Sans',sans-serif;font-size:14px;color:#1A1917;outline:none;transition:border-color .2s;}
+  .field input:focus{border-color:#FF5C1A;}
+  .field input::placeholder{color:#A5A49F;}
+  .btn{width:100%;padding:14px;border-radius:14px;border:none;background:#FF5C1A;color:white;font-family:'Syne',sans-serif;font-weight:700;font-size:16px;cursor:pointer;margin-top:4px;transition:background .2s;}
+  .btn:hover{background:#CC4200;}
+  .btn:disabled{background:#A5A49F;cursor:not-allowed;}
+  .msg{padding:12px 16px;border-radius:12px;font-size:13px;margin-bottom:16px;display:none;}
+  .msg.error{background:#FEF2F2;color:#991B1B;border:1px solid #FECACA;display:block;}
+  .msg.success{background:#F0FDF4;color:#166534;border:1px solid #BBF7D0;display:block;}
+  .spinner{display:inline-block;width:16px;height:16px;border:2.5px solid rgba(255,255,255,.3);border-top-color:white;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-3px;margin-right:6px;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .loading-screen{text-align:center;padding:20px 0;}
+  .loading-screen .sp{width:32px;height:32px;border:3px solid rgba(255,92,26,.2);border-top-color:#FF5C1A;border-radius:50%;animation:spin .75s linear infinite;margin:0 auto 16px;}
+  .loading-screen p{font-size:13px;color:#6B6860;}
+  .success-screen{text-align:center;padding:10px 0;display:none;}
+  .success-screen .icon{font-size:48px;margin-bottom:16px;}
+  .success-screen h3{font-family:'Syne',sans-serif;font-weight:700;font-size:20px;color:#1A1917;margin-bottom:8px;}
+  .success-screen p{font-size:13px;color:#6B6860;margin-bottom:24px;line-height:1.5;}
+  .btn-ir{display:inline-block;padding:12px 28px;border-radius:14px;background:#FF5C1A;color:white;font-family:'Syne',sans-serif;font-weight:700;font-size:14px;text-decoration:none;}
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+<div class="box">
+  <div class="logo">Frete<span>Já</span></div>
+  <div class="sub">Redefinição de senha</div>
+
+  <!-- LOADING -->
+  <div class="loading-screen" id="loading-screen">
+    <div class="sp"></div>
+    <p>Verificando link de redefinição...</p>
+  </div>
+
+  <!-- FORM -->
+  <div id="form-screen" style="display:none">
+    <div class="msg" id="msg-box"></div>
+    <div class="field">
+      <label>Nova senha</label>
+      <input type="password" id="nova-senha" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+    </div>
+    <div class="field">
+      <label>Confirmar nova senha</label>
+      <input type="password" id="conf-senha" placeholder="Repita a senha" autocomplete="new-password" onkeydown="if(event.key==='Enter')salvarSenha()">
+    </div>
+    <button class="btn" id="btn-salvar" onclick="salvarSenha()">Salvar nova senha</button>
+  </div>
+
+  <!-- SUCESSO -->
+  <div class="success-screen" id="success-screen">
+    <div class="icon">🔐</div>
+    <h3>Senha redefinida!</h3>
+    <p>Sua senha foi alterada com sucesso. Agora você pode entrar na plataforma.</p>
+    <a href="admin.html" class="btn-ir" id="btn-ir">Entrar →</a>
+  </div>
+
+  <!-- ERRO DE LINK -->
+  <div id="error-screen" style="display:none;text-align:center;padding:10px 0;">
+    <div style="font-size:48px;margin-bottom:16px;">❌</div>
+    <h3 style="font-family:Syne,sans-serif;font-weight:700;font-size:18px;color:#1A1917;margin-bottom:8px;">Link inválido ou expirado</h3>
+    <p style="font-size:13px;color:#6B6860;margin-bottom:20px;">Solicite um novo link de redefinição de senha.</p>
+    <a href="auth.html" style="color:#FF5C1A;font-size:13px;">← Voltar para o login</a>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://oyupvzpundamcqngxtnd.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95dXB2enB1bmRhbWNxbmd4dG5kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwNjkxMjYsImV4cCI6MjA5NTY0NTEyNn0.U8LlgzjTpGtpfnbcLXYyqOTcw3fwkb2-TTo5dPpUn3c';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let tipoUsuario = 'cliente';
+
+window.addEventListener('DOMContentLoaded', async () => {
+  // Supabase processa o token do hash automaticamente
+  const hash = window.location.hash;
+
+  // Aguarda um momento para o Supabase processar o token
+  setTimeout(async () => {
+    const { data: { session }, error } = await sb.auth.getSession();
+
+    if (session) {
+      // Sessão ativa — pode redefinir senha
+      // Descobre se é admin para redirecionar corretamente
+      const { data: perfil } = await sb.from('perfis')
+        .select('tipo')
+        .eq('user_id', session.user.id)
+        .single();
+      tipoUsuario = perfil?.tipo || 'cliente';
+
+      document.getElementById('loading-screen').style.display = 'none';
+      document.getElementById('form-screen').style.display = 'block';
+
+      // Ajusta botão de destino após salvar
+      const btnIr = document.getElementById('btn-ir');
+      if (tipoUsuario === 'admin') btnIr.href = 'admin.html';
+      else if (tipoUsuario === 'fretante') btnIr.href = 'frete-fretante.html';
+      else btnIr.href = 'frete-cliente.html';
+
+    } else {
+      // Link inválido ou expirado
+      document.getElementById('loading-screen').style.display = 'none';
+      document.getElementById('error-screen').style.display = 'block';
+    }
+  }, 1500);
+});
+
+async function salvarSenha() {
+  const nova = document.getElementById('nova-senha').value;
+  const conf = document.getElementById('conf-senha').value;
+
+  if (!nova || nova.length < 6) { showMsg('A senha precisa ter pelo menos 6 caracteres.', 'error'); return; }
+  if (nova !== conf) { showMsg('As senhas não coincidem.', 'error'); return; }
+
+  const btn = document.getElementById('btn-salvar');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Salvando...';
+
+  const { error } = await sb.auth.updateUser({ password: nova });
+
+  if (error) {
+    showMsg('Erro ao salvar senha: ' + error.message, 'error');
+    btn.disabled = false;
+    btn.textContent = 'Salvar nova senha';
+    return;
+  }
+
+  document.getElementById('form-screen').style.display = 'none';
+  document.getElementById('success-screen').style.display = 'block';
+}
+
+function showMsg(msg, tipo) {
+  const el = document.getElementById('msg-box');
+  el.textContent = msg;
+  el.className = 'msg ' + tipo;
+}
+</script>
+</body>
+</html>

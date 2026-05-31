@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FreteJá — Encontre um fretante</title>
+<link href="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css" rel="stylesheet">
+<script src="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --brand: #FF5C1A;
+    --brand-dark: #CC4200;
+    --brand-light: #FFF1EB;
+    --surface: #FFFFFF;
+    --surface2: #F5F4F1;
+    --text: #1A1917;
+    --text2: #6B6860;
+    --text3: #A5A49F;
+    --border: rgba(26,25,23,0.1);
+    --online: #16A34A;
+    --online-bg: #DCFCE7;
+    --shadow: 0 4px 24px rgba(0,0,0,0.14);
+    --shadow-sm: 0 2px 8px rgba(0,0,0,0.08);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'DM Sans', sans-serif; background: #0F0E0C; overflow: hidden; height: 100vh; width: 100vw; }
+
+  /* HEADER */
+  #header {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 20px;
+    background: rgba(255,255,255,0.97);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    height: 56px;
+  }
+  .logo { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 22px; color: var(--brand); letter-spacing: -0.5px; }
+  .logo span { color: var(--text); }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .btn-outline { background: none; border: 1.5px solid var(--border); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; padding: 7px 16px; border-radius: 100px; cursor: pointer; transition: all 0.2s; }
+  .btn-outline:hover { border-color: var(--brand); color: var(--brand); }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--brand-light); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; color: var(--brand); cursor: pointer; }
+
+  /* MAP */
+  #map { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
+
+  /* SEARCH BAR */
+  #searchbar {
+    position: fixed; top: 66px; left: 50%; transform: translateX(-50%);
+    z-index: 90; width: min(520px, calc(100vw - 32px));
+    background: var(--surface);
+    border-radius: 100px;
+    box-shadow: var(--shadow);
+    display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 18px;
+    border: 1.5px solid var(--border);
+  }
+  #searchbar input { flex: 1; border: none; outline: none; font-family: 'DM Sans', sans-serif; font-size: 14px; color: var(--text); background: transparent; }
+  #searchbar input::placeholder { color: var(--text3); }
+  .search-tag { background: var(--online-bg); color: var(--online); font-size: 11px; font-weight: 600; padding: 4px 11px; border-radius: 100px; white-space: nowrap; flex-shrink: 0; }
+
+  /* PAINEL LATERAL */
+  #panel {
+    position: fixed; top: 56px; right: 0; bottom: 0; width: 360px; z-index: 80;
+    background: var(--surface);
+    box-shadow: -4px 0 32px rgba(0,0,0,0.12);
+    display: flex; flex-direction: column;
+    transform: translateX(360px);
+    transition: transform 0.35s cubic-bezier(0.4,0,0.2,1);
+    border-radius: 20px 0 0 0;
+  }
+  #panel.open { transform: translateX(0); }
+
+  .panel-header { padding: 18px 20px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .panel-back { display: flex; align-items: center; gap: 7px; cursor: pointer; margin-bottom: 14px; color: var(--text2); font-size: 13px; width: fit-content; }
+  .panel-back:hover { color: var(--brand); }
+
+  .fretante-card-big { display: flex; align-items: center; gap: 14px; }
+  .fretante-avatar-big { width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 18px; color: white; position: relative; }
+  .online-dot { position: absolute; bottom: 1px; right: 1px; width: 13px; height: 13px; border-radius: 50%; background: var(--online); border: 2.5px solid white; }
+  .fretante-info-big h3 { font-family: 'Syne', sans-serif; font-weight: 600; font-size: 16px; color: var(--text); }
+  .fretante-info-big .sub { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .stars { color: #F59E0B; font-size: 12px; margin-top: 4px; }
+  .tag-veiculo { display: inline-block; margin-top: 5px; background: var(--surface2); color: var(--text2); font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 100px; }
+
+  .panel-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; padding: 14px 20px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .stat-box { background: var(--surface2); border-radius: 12px; padding: 11px; text-align: center; }
+  .stat-box .num { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 18px; color: var(--text); }
+  .stat-box .lbl { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+  /* CHAT */
+  .chat-area { flex: 1; overflow-y: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; scroll-behavior: smooth; }
+  .chat-date { text-align: center; font-size: 11px; color: var(--text3); margin: 6px 0; font-weight: 500; }
+  .msg { display: flex; flex-direction: column; max-width: 82%; }
+  .msg.sent { align-self: flex-end; align-items: flex-end; }
+  .msg.recv { align-self: flex-start; align-items: flex-start; }
+  .msg .bubble { padding: 10px 14px; border-radius: 18px; font-size: 14px; line-height: 1.5; }
+  .msg.sent .bubble { background: var(--brand); color: white; border-bottom-right-radius: 4px; }
+  .msg.recv .bubble { background: var(--surface2); color: var(--text); border-bottom-left-radius: 4px; }
+  .msg.sistema { align-self: center; align-items: center; max-width: 92%; }
+  .msg.sistema .bubble { background: #F3E8FF; color: #6D28D9; border: 1px solid #DDD6FE; border-radius: 12px !important; font-size: 12px; text-align: center; padding: 8px 14px; }
+  .msg .time { font-size: 10px; color: var(--text3); margin-top: 3px; padding: 0 4px; }
+
+  /* QUICK REPLIES */
+  .quick-replies { padding: 10px 18px; display: flex; gap: 7px; flex-wrap: wrap; border-top: 1px solid var(--border); flex-shrink: 0; }
+  .quick-btn { background: var(--surface2); border: 1px solid var(--border); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 12px; padding: 6px 13px; border-radius: 100px; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+  .quick-btn:hover { background: var(--brand-light); color: var(--brand); border-color: var(--brand); }
+
+  .chat-input-bar { padding: 10px 18px 14px; display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--border); flex-shrink: 0; }
+  .chat-input-bar input { flex: 1; border: 1.5px solid var(--border); border-radius: 100px; padding: 10px 16px; font-family: 'DM Sans', sans-serif; font-size: 14px; color: var(--text); outline: none; background: var(--surface); transition: border-color 0.2s; }
+  .chat-input-bar input:focus { border-color: var(--brand); }
+  .chat-input-bar input::placeholder { color: var(--text3); }
+  .send-btn { width: 40px; height: 40px; border-radius: 50%; background: var(--brand); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background 0.2s; }
+  .send-btn:hover { background: var(--brand-dark); }
+
+  /* BOTTOM CARDS */
+  #bottom-cards { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 80; display: flex; gap: 10px; transition: all 0.35s cubic-bezier(0.4,0,0.2,1); pointer-events: none; }
+  #bottom-cards.panel-open { left: calc(50% - 180px); }
+  .info-card { background: var(--surface); border-radius: 100px; box-shadow: var(--shadow); padding: 9px 18px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); white-space: nowrap; border: 1px solid var(--border); pointer-events: all; }
+  .dot-green { width: 8px; height: 8px; border-radius: 50%; background: var(--online); flex-shrink: 0; animation: blink 2s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* POPUP */
+  .mapboxgl-popup-content { background: var(--surface) !important; border-radius: 16px !important; box-shadow: var(--shadow) !important; padding: 0 !important; overflow: hidden; font-family: 'DM Sans', sans-serif; min-width: 210px; border: none !important; }
+  .mapboxgl-popup-tip { border-top-color: var(--surface) !important; }
+  .popup-inner { padding: 14px 16px 12px; }
+  .popup-inner .pname { font-family: 'Syne', sans-serif; font-weight: 600; font-size: 14px; color: var(--text); }
+  .popup-inner .pveh { font-size: 12px; color: var(--text2); margin-top: 3px; }
+  .popup-inner .pmeta { font-size: 12px; color: #F59E0B; margin-top: 5px; }
+  .popup-inner .pdist { font-size: 11px; color: var(--text3); margin-top: 3px; }
+  .popup-btn { display: block; width: 100%; padding: 11px 16px; background: var(--brand); color: white; border: none; font-family: 'DM Sans', sans-serif; font-weight: 500; font-size: 13px; cursor: pointer; transition: background 0.2s; text-align: center; }
+  .popup-btn:hover { background: var(--brand-dark); }
+
+  /* LOADING */
+  #loading { position: fixed; inset: 0; z-index: 200; background: #0F0E0C; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; transition: opacity 0.6s; }
+  #loading .logo-big { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 38px; color: var(--brand); }
+  #loading .logo-big span { color: white; }
+  #loading p { color: rgba(255,255,255,0.45); font-size: 13px; }
+  .spinner { width: 30px; height: 30px; border: 3px solid rgba(255,92,26,0.2); border-top-color: var(--brand); border-radius: 50%; animation: spin 0.75s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ERROR */
+  #error-box { display: none; position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 300; background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; padding: 12px 20px; border-radius: 12px; font-size: 13px; max-width: 400px; text-align: center; }
+
+  /* TOAST */
+  #toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%) translateY(16px); background: #1A1917; color: white; padding: 10px 20px; border-radius: 100px; font-size: 13px; opacity: 0; pointer-events: none; transition: all 0.3s; z-index: 300; white-space: nowrap; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* MARKER */
+  .car-marker { width: 46px; height: 46px; cursor: pointer; display: flex; align-items: center; justify-content: center; position: relative; }
+  .car-marker .pulse { position: absolute; width: 46px; height: 46px; border-radius: 50%; background: rgba(255,92,26,0.18); animation: pulse 2.5s ease-out infinite; }
+  .car-marker .inner { width: 38px; height: 38px; border-radius: 50%; background: white; box-shadow: 0 3px 14px rgba(0,0,0,0.28); display: flex; align-items: center; justify-content: center; transition: transform 0.2s; border: 2.5px solid var(--brand); z-index: 1; }
+  .car-marker:hover .inner { transform: scale(1.18); }
+  @keyframes pulse { 0%{transform:scale(0.7);opacity:0.9} 100%{transform:scale(1.7);opacity:0} }
+
+  /* LOCATE BTN */
+  #locate-btn { position: fixed; bottom: 88px; right: 18px; z-index: 90; width: 44px; height: 44px; border-radius: 50%; background: white; border: 1px solid var(--border); box-shadow: var(--shadow-sm); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+  #locate-btn:hover { background: var(--brand); }
+  #locate-btn:hover svg { stroke: white; }
+
+  @media (max-width: 600px) {
+    #panel { width: 100%; border-radius: 20px 20px 0 0; top: auto; bottom: 0; height: 82vh; transform: translateY(100%); }
+    #panel.open { transform: translateY(0); }
+  }
+</style>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#FF5C1A">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FreteJá">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(()=>{});
+    }
+  </script>
+</head>
+<body>
+
+<div id="loading">
+  <div class="logo-big">Frete<span>Já</span></div>
+  <div class="spinner"></div>
+  <p id="loading-msg">Carregando mapa...</p>
+</div>
+
+<div id="error-box" id="error-box"></div>
+<div id="toast"></div>
+
+<!-- HEADER -->
+<div id="header">
+  <div class="logo">Frete<span>Já</span></div>
+  <div class="header-right">
+    <div id="user-greeting" style="font-size:13px;color:var(--text2);display:none">Olá, <strong id="user-nome"></strong></div>
+    <a href="historico.html" title="Meus fretes" style="text-decoration:none;">
+      <div style="width:34px;height:34px;border-radius:50%;background:var(--surface2);display:flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid var(--border);">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text2)" stroke-width="2"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
+      </div>
+    </a>
+    <div class="avatar" id="user-avatar" title="Sair" onclick="fazerLogout()" style="cursor:pointer">?</div>
+  </div>
+</div>
+
+<!-- MAPA -->
+<div id="map"></div>
+
+<!-- SEARCH -->
+<div id="searchbar">
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#A5A49F" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+  <input type="text" placeholder="Para onde quer enviar? Ex: bairro, rua...">
+  <div class="search-tag" id="search-tag">● carregando...</div>
+</div>
+
+<!-- PAINEL LATERAL -->
+<div id="panel">
+  <div class="panel-header">
+    <div class="panel-back" onclick="closePanel()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+      Voltar ao mapa
+    </div>
+    <div class="fretante-card-big">
+      <div class="fretante-avatar-big" id="panel-avatar">
+        <div class="online-dot"></div>
+      </div>
+      <div class="fretante-info-big">
+        <h3 id="panel-name">—</h3>
+        <div class="sub" id="panel-sub">—</div>
+        <div class="stars" id="panel-stars">★★★★★</div>
+        <div class="tag-veiculo" id="panel-veh">—</div>
+      </div>
+    </div>
+  </div>
+  <div class="panel-stats">
+    <div class="stat-box"><div class="num" id="stat-fretes">—</div><div class="lbl">Fretes</div></div>
+    <div class="stat-box"><div class="num" id="stat-nota">—</div><div class="lbl">Nota</div></div>
+    <div class="stat-box"><div class="num" id="stat-dist">—</div><div class="lbl">Distância</div></div>
+  </div>
+  <div class="chat-area" id="chat-area">
+    <div class="chat-date">Hoje</div>
+    <div class="msg recv">
+      <div class="bubble" id="welcome-msg">Olá! Me diga o que você precisa transportar 📦</div>
+      <div class="time">agora</div>
+    </div>
+  </div>
+  <div class="quick-replies" id="quick-replies">
+    <button class="quick-btn" onclick="sendQuick('Preciso fazer uma mudança 🏠')">Mudança</button>
+    <button class="quick-btn" onclick="sendQuick('Preciso transportar móveis 🛋️')">Móveis</button>
+    <button class="quick-btn" onclick="sendQuick('Tenho materiais de construção 🧱')">Material</button>
+    <button class="quick-btn" onclick="sendQuick('Eletrodomésticos para entregar 📦')">Eletro</button>
+    <button class="quick-btn" onclick="sendQuick('Qual o seu preço por km?')">Ver preço</button>
+  </div>
+  <div class="chat-input-bar">
+    <input type="text" id="msg-input" placeholder="Escreva sua mensagem..." onkeydown="if(event.key==='Enter')sendMsg()">
+    <button class="send-btn" onclick="sendMsg()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="white"><path d="M22 2L11 13M22 2L15 22 11 13 2 9l20-7z"/></svg>
+    </button>
+  </div>
+</div>
+
+<!-- LOCATE -->
+<button id="locate-btn" onclick="centerOnUser()" title="Minha localização">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1A1917" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+</button>
+
+<!-- BOTTOM CARDS -->
+<div id="bottom-cards">
+  <div class="info-card"><div class="dot-green"></div><span id="online-count">0</span>&nbsp;fretantes online</div>
+  <div class="info-card">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="#F59E0B"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+    Nota média <span id="avg-nota">—</span>
+  </div>
+</div>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────────
+const MAPBOX_TOKEN = 'pk.eyJ1Ijoicm9iaXNvbmZuIiwiYSI6ImNtcHI4dzJpYjB1ejcycnByZzE2NG9teXcifQ.mpmPTT_2Ynq_QWnwS2xAPw';
+const SUPABASE_URL = 'https://oyupvzpundamcqngxtnd.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95dXB2enB1bmRhbWNxbmd4dG5kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwNjkxMjYsImV4cCI6MjA5NTY0NTEyNn0.U8LlgzjTpGtpfnbcLXYyqOTcw3fwkb2-TTo5dPpUn3c';
+
+const CORES = ['#E05C2A','#1D6B3E','#1E4A8C','#7B2D8C','#B45309','#0E7490','#9D174D'];
+
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ── STATE ───────────────────────────────────────────────────
+let map, userMarker, activePopup, selectedFretante = null;
+let fretantesData = [];
+let markers = {};
+let usuarioLogado = null;
+
+// ── VERIFICAR SESSÃO ────────────────────────────────────────
+async function verificarSessao() {
+  const { data: { session } } = await sb.auth.getSession();
+
+  if (!session) {
+    // Não logado → redireciona para auth
+    window.location.href = 'auth.html?tipo=cliente';
+    return false;
+  }
+
+  usuarioLogado = session.user;
+
+  // Busca perfil
+  const { data: perfil } = await sb.from('perfis')
+    .select('nome, tipo')
+    .eq('user_id', session.user.id)
+    .single();
+
+  // Se for fretante, manda para a tela certa
+  if (perfil?.tipo === 'fretante') {
+    window.location.href = 'frete-fretante.html';
+    return false;
+  }
+
+  // Mostra nome no header
+  const nome = perfil?.nome || session.user.email;
+  const primeiroNome = nome.split(' ')[0];
+  const iniciais = nome.split(' ').slice(0,2).map(n=>n[0]).join('').toUpperCase();
+
+  document.getElementById('user-nome').textContent = primeiroNome;
+  document.getElementById('user-greeting').style.display = 'block';
+  document.getElementById('user-avatar').textContent = iniciais;
+
+  return true;
+}
+
+async function fazerLogout() {
+  if (!confirm('Deseja sair da sua conta?')) return;
+  await sb.auth.signOut();
+  window.location.href = 'index.html';
+}
+
+// ── INIT MAP ────────────────────────────────────────────────
+mapboxgl.accessToken = MAPBOX_TOKEN;
+
+setLoadingMsg('Verificando sessão...');
+
+// Primeiro verifica sessão, depois inicia mapa
+verificarSessao().then(ok => {
+  if (!ok) return;
+
+  setLoadingMsg('Iniciando mapa...');
+
+  map = new mapboxgl.Map({
+    container: 'map',
+    style: 'mapbox://styles/mapbox/dark-v11',
+    center: [-37.0731, -10.9472],
+    zoom: 14,
+    attributionControl: false
+  });
+
+  map.addControl(new mapboxgl.AttributionControl({ compact: true }), 'bottom-left');
+
+  map.on('load', async () => {
+    setLoadingMsg('Buscando fretantes...');
+    await carregarFretantes();
+    getUserLocation();
+    iniciarRealtime();
+    esconderLoading();
+  });
+
+  map.on('error', (e) => {
+    console.error('Mapbox error:', e);
+    showError('Erro ao carregar o mapa. Verifique sua conexão.');
+    esconderLoading();
+  });
+});
+
+// ── CARREGAR FRETANTES DO SUPABASE ──────────────────────────
+async function carregarFretantes() {
+  try {
+    const { data, error } = await sb
+      .from('fretantes')
+      .select('*')
+      .eq('online', true);
+
+    if (error) throw error;
+
+    fretantesData = data || [];
+    fretantesData.forEach((f, i) => {
+      f._cor = CORES[i % CORES.length];
+      f._iniciais = f.nome.split(' ').slice(0,2).map(n=>n[0]).join('').toUpperCase();
+      adicionarMarcador(f);
+    });
+
+    atualizarContadores();
+  } catch (err) {
+    console.error('Erro ao carregar fretantes:', err);
+    showError('Não foi possível carregar os fretantes. ' + err.message);
+  }
+}
+
+// ── MARCADOR NO MAPA ────────────────────────────────────────
+function adicionarMarcador(f) {
+  if (!f.lat || !f.lng) return;
+
+  const cor = f._cor || '#FF5C1A';
+
+  // container
+  const el = document.createElement('div');
+  el.style.cssText = 'position:relative;width:48px;height:48px;display:flex;align-items:center;justify-content:center;cursor:pointer;';
+
+  // anel de pulso animado
+  const pulse = document.createElement('div');
+  pulse.style.cssText = `position:absolute;width:48px;height:48px;border-radius:50%;background:${cor}30;animation:markerPulse 2.2s ease-out infinite;pointer-events:none;`;
+  el.appendChild(pulse);
+
+  // círculo branco central
+  const inner = document.createElement('div');
+  inner.style.cssText = `position:relative;width:38px;height:38px;border-radius:50%;background:#ffffff;border:2.5px solid ${cor};display:flex;align-items:center;justify-content:center;box-shadow:0 3px 12px rgba(0,0,0,0.30);transition:transform 0.18s;z-index:1;`;
+
+  // ícone de caminhão (SVG inline)
+  inner.innerHTML = `<svg width="20" height="20" viewBox="0 0 32 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect x="1" y="4" width="20" height="13" rx="2" fill="${cor}"/>
+    <path d="M21 7h5l4 5v5h-9V7z" fill="${cor}"/>
+    <circle cx="7" cy="19" r="3" fill="${cor}" stroke="white" stroke-width="1.5"/>
+    <circle cx="24" cy="19" r="3" fill="${cor}" stroke="white" stroke-width="1.5"/>
+    <rect x="1" y="4" width="20" height="13" rx="2" fill="${cor}" opacity="0.15" stroke="${cor}" stroke-width="1.5"/>
+  </svg>`;
+
+  el.appendChild(inner);
+
+  el.addEventListener('mouseenter', () => { inner.style.transform = 'scale(1.18)'; });
+  el.addEventListener('mouseleave', () => { inner.style.transform = 'scale(1)'; });
+  el.addEventListener('click', () => abrirPopup(f));
+
+  // injetar keyframe uma vez
+  if (!document.getElementById('marker-pulse-style')) {
+    const s = document.createElement('style');
+    s.id = 'marker-pulse-style';
+    s.textContent = '@keyframes markerPulse{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.9);opacity:0}}';
+    document.head.appendChild(s);
+  }
+
+  const marker = new mapboxgl.Marker({ element: el, anchor: 'center' })
+    .setLngLat([f.lng, f.lat])
+    .addTo(map);
+
+  markers[f.id] = marker;
+}
+
+// ── POPUP ────────────────────────────────────────────────────
+function abrirPopup(f) {
+  if (activePopup) { activePopup.remove(); activePopup = null; }
+
+  const stars = '★'.repeat(Math.floor(f.nota || 5)) + '☆'.repeat(5 - Math.floor(f.nota || 5));
+  const dist = calcDist(f.lat, f.lng);
+
+  activePopup = new mapboxgl.Popup({ offset: 28, closeButton: true, maxWidth: '230px', closeOnClick: false })
+    .setLngLat([f.lng, f.lat])
+    .setHTML(`
+      <div class="popup-inner">
+        <div class="pname">${f.nome}</div>
+        <div class="pveh">${f.veiculo}</div>
+        <div class="pmeta">${stars} ${f.nota || '5.0'}</div>
+        <div class="pdist">📍 ${dist} • ${f.total_fretes || 0} fretes</div>
+      </div>
+      <button class="popup-btn" onclick="abrirChat('${f.id}')">💬 Iniciar conversa</button>
+    `)
+    .addTo(map);
+
+  map.flyTo({ center: [f.lng, f.lat], zoom: 15.5, speed: 1.4, curve: 1 });
+}
+
+// ── ABRIR CHAT ───────────────────────────────────────────────
+function abrirChat(id) {
+  const f = fretantesData.find(x => x.id == id);
+  if (!f) return;
+  if (activePopup) { activePopup.remove(); activePopup = null; }
+
+  selectedFretante = f;
+
+  const av = document.getElementById('panel-avatar');
+  av.style.background = f._cor;
+  av.innerHTML = `<span style="color:white;font-family:Syne,sans-serif;font-weight:700;font-size:17px;">${f._iniciais}</span><div class="online-dot"></div>`;
+
+  document.getElementById('panel-name').textContent = f.nome;
+  document.getElementById('panel-sub').textContent = f.veiculo + ' • Online agora';
+  document.getElementById('panel-stars').innerHTML = '★'.repeat(Math.floor(f.nota||5)) + ` ${f.nota || '5.0'}`;
+  document.getElementById('panel-veh').textContent = '🚛 ' + f.veiculo;
+  document.getElementById('stat-fretes').textContent = f.total_fretes || 0;
+  document.getElementById('stat-nota').textContent = f.nota || '5.0';
+  document.getElementById('stat-dist').textContent = calcDist(f.lat, f.lng);
+  document.getElementById('welcome-msg').textContent = `Olá! Aqui é o ${f.nome.split(' ')[0]}. Me diga o que você precisa transportar 📦`;
+
+  const chatArea = document.getElementById('chat-area');
+  Array.from(chatArea.querySelectorAll('.msg')).forEach((m,i) => { if(i > 0) m.remove(); });
+
+  document.getElementById('panel').classList.add('open');
+  document.getElementById('bottom-cards').classList.add('panel-open');
+  document.getElementById('quick-replies').style.display = 'flex';
+
+  // Carrega histórico de mensagens
+  carregarMensagens(f.id);
+
+  // Escuta mensagens novas do fretante em tempo real
+  escutarRespostasFretante(f.id);
+}
+
+// Canal ativo de realtime do chat
+let chatRealtimeChannel = null;
+
+async function carregarMensagens(fretanteId) {
+  try {
+    const { data } = await sb
+      .from('mensagens')
+      .select('*')
+      .eq('fretante_id', fretanteId)
+      .order('created_at', { ascending: true });
+
+    if (!data || data.length === 0) return;
+
+    const chatArea = document.getElementById('chat-area');
+    // Remove mensagens antigas exceto a de boas vindas
+    Array.from(chatArea.querySelectorAll('.msg')).forEach((m,i) => { if(i > 0) m.remove(); });
+
+    data.forEach(m => {
+      const tipo = m.remetente === 'cliente' ? 'sent' : m.remetente === 'sistema' ? 'sistema' : 'recv';
+      appendMsg(m.mensagem, tipo,
+        new Date(m.created_at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}));
+    });
+  } catch(e) { console.warn('Histórico:', e.message); }
+}
+
+function escutarRespostasFretante(fretanteId) {
+  // Cancela canal anterior se existir
+  if (chatRealtimeChannel) {
+    sb.removeChannel(chatRealtimeChannel);
+    chatRealtimeChannel = null;
+  }
+
+  chatRealtimeChannel = sb.channel('chat-cliente-' + fretanteId)
+    .on('postgres_changes', {
+      event: 'INSERT',
+      schema: 'public',
+      table: 'mensagens',
+      filter: `fretante_id=eq.${fretanteId}`
+    }, payload => {
+      const msg = payload.new;
+      if (msg.remetente === 'fretante') {
+        const hora = new Date(msg.created_at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+        appendMsg(msg.mensagem, 'recv', hora);
+      } else if (msg.remetente === 'sistema') {
+        const hora = new Date(msg.created_at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+        appendMsg(msg.mensagem, 'sistema', hora);
+      }
+    })
+    .subscribe();
+}
+
+function closePanel() {
+  document.getElementById('panel').classList.remove('open');
+  document.getElementById('bottom-cards').classList.remove('panel-open');
+  selectedFretante = null;
+}
+
+// ── CHAT ─────────────────────────────────────────────────────
+async function sendMsg() {
+  const input = document.getElementById('msg-input');
+  const text = input.value.trim();
+  if (!text || !selectedFretante) return;
+
+  appendMsg(text, 'sent');
+  input.value = '';
+  document.getElementById('quick-replies').style.display = 'none';
+
+  try {
+    // Salva mensagem
+    await sb.from('mensagens').insert({
+      fretante_id: selectedFretante.id,
+      remetente: 'cliente',
+      mensagem: text
+    });
+
+    // Registra frete na tabela fretes (apenas na primeira mensagem)
+    const chatArea = document.getElementById('chat-area');
+    const totalMsgs = chatArea.querySelectorAll('.msg.sent').length;
+    if (totalMsgs === 1 && usuarioLogado) {
+      const { data: perfil } = await sb.from('perfis').select('id').eq('user_id', usuarioLogado.id).single();
+      if (perfil) {
+        await sb.from('fretes').insert({
+          cliente_id: perfil.id,
+          fretante_id: selectedFretante.id,
+          descricao: text,
+          status: 'aguardando'
+        });
+      }
+    }
+  } catch(e) { console.warn('Msg não salva:', e.message); }
+}
+
+function sendQuick(text) {
+  document.getElementById('msg-input').value = text;
+  sendMsg();
+}
+
+function appendMsg(text, tipo, hora) {
+  const area = document.getElementById('chat-area');
+  const h = hora || new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  const div = document.createElement('div');
+  div.className = `msg ${tipo}`;
+  div.innerHTML = `<div class="bubble">${text}</div><div class="time">${h}</div>`;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+// ── REALTIME ─────────────────────────────────────────────────
+function iniciarRealtime() {
+  sb.channel('fretantes-live')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'fretantes' }, payload => {
+      if (payload.eventType === 'UPDATE') {
+        const f = fretantesData.find(x => x.id === payload.new.id);
+        if (f && payload.new.lat && payload.new.lng) {
+          Object.assign(f, payload.new);
+          markers[f.id]?.setLngLat([f.lng, f.lat]);
+        }
+        if (payload.new.online === false && markers[payload.new.id]) {
+          markers[payload.new.id].remove();
+          delete markers[payload.new.id];
+          fretantesData = fretantesData.filter(x => x.id !== payload.new.id);
+          atualizarContadores();
+        }
+      }
+      if (payload.eventType === 'INSERT' && payload.new.online) {
+        payload.new._cor = CORES[fretantesData.length % CORES.length];
+        payload.new._iniciais = payload.new.nome.split(' ').slice(0,2).map(n=>n[0]).join('').toUpperCase();
+        fretantesData.push(payload.new);
+        adicionarMarcador(payload.new);
+        atualizarContadores();
+      }
+    })
+    .subscribe();
+}
+
+// ── HELPERS ──────────────────────────────────────────────────
+function atualizarContadores() {
+  document.getElementById('online-count').textContent = fretantesData.length;
+  document.getElementById('search-tag').textContent = `● ${fretantesData.length} online`;
+  if (fretantesData.length > 0) {
+    const media = fretantesData.reduce((s,f) => s + (f.nota||5), 0) / fretantesData.length;
+    document.getElementById('avg-nota').textContent = media.toFixed(1);
+  }
+}
+
+function calcDist(lat, lng) {
+  if (!userMarker) return '—';
+  const pos = userMarker.getLngLat();
+  const R = 6371;
+  const dLat = (lat - pos.lat) * Math.PI/180;
+  const dLng = (lng - pos.lng) * Math.PI/180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(pos.lat*Math.PI/180)*Math.cos(lat*Math.PI/180)*Math.sin(dLng/2)**2;
+  const d = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return d < 1 ? Math.round(d*1000)+'m' : d.toFixed(1)+'km';
+}
+
+function getUserLocation() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(pos => {
+    const { latitude: lat, longitude: lng } = pos.coords;
+    const el = document.createElement('div');
+    el.style.cssText = 'width:15px;height:15px;background:#4F8EF7;border-radius:50%;border:3px solid white;box-shadow:0 0 0 7px rgba(79,142,247,0.18)';
+    if (userMarker) userMarker.remove();
+    userMarker = new mapboxgl.Marker({ element: el }).setLngLat([lng, lat]).addTo(map);
+    map.flyTo({ center: [lng, lat], zoom: 14.5 });
+  }, () => {});
+}
+
+function centerOnUser() {
+  if (userMarker) map.flyTo({ center: userMarker.getLngLat(), zoom: 15 });
+  else getUserLocation();
+}
+
+function setLoadingMsg(msg) {
+  const el = document.getElementById('loading-msg');
+  if (el) el.textContent = msg;
+}
+
+function esconderLoading() {
+  const el = document.getElementById('loading');
+  el.style.opacity = '0';
+  setTimeout(() => el.style.display = 'none', 600);
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-box');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+</script>
+</body>
+</html>

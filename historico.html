@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>FreteJá — Meus Fretes</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --brand:#FF5C1A;--brand-dark:#CC4200;--brand-light:#FFF1EB;
+    --surface:#FFFFFF;--surface2:#F5F4F1;--surface3:#EDECE8;
+    --text:#1A1917;--text2:#6B6860;--text3:#A5A49F;
+    --border:rgba(26,25,23,0.1);
+    --online:#16A34A;--online-bg:#DCFCE7;
+    --shadow:0 4px 24px rgba(0,0,0,0.10);
+    --shadow-sm:0 2px 8px rgba(0,0,0,0.07);
+    --radius:16px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{min-height:100vh;font-family:'DM Sans',sans-serif;background:var(--surface2);}
+
+  #header{position:sticky;top:0;z-index:100;background:rgba(255,255,255,0.97);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:0 20px;height:58px;display:flex;align-items:center;justify-content:space-between;}
+  .header-left{display:flex;align-items:center;gap:12px;}
+  .back-btn{width:36px;height:36px;border-radius:50%;background:var(--surface2);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+  .back-btn:hover{background:var(--surface3);}
+  .page-title{font-family:'Syne',sans-serif;font-weight:700;font-size:17px;color:var(--text);}
+  .logo{font-family:'Syne',sans-serif;font-weight:700;font-size:20px;color:var(--brand);}
+  .logo span{color:var(--text);}
+
+  #loading{position:fixed;inset:0;background:var(--surface2);z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;}
+  .logo-big{font-family:'Syne',sans-serif;font-weight:800;font-size:32px;color:var(--brand);}
+  .logo-big span{color:var(--text);}
+  .spinner{width:26px;height:26px;border:3px solid rgba(255,92,26,.2);border-top-color:var(--brand);border-radius:50%;animation:spin .75s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  #stats-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:16px;background:var(--surface);border-bottom:1px solid var(--border);}
+  .stat-card{background:var(--surface2);border-radius:14px;padding:14px;text-align:center;}
+  .stat-card .snum{font-family:'Syne',sans-serif;font-weight:700;font-size:22px;color:var(--text);}
+  .stat-card .slbl{font-size:11px;color:var(--text3);margin-top:3px;}
+  .stat-card.highlight{background:var(--brand-light);}
+  .stat-card.highlight .snum{color:var(--brand);}
+
+  #tabs{display:flex;background:var(--surface);border-bottom:1px solid var(--border);padding:0 16px;overflow-x:auto;gap:4px;scrollbar-width:none;}
+  #tabs::-webkit-scrollbar{display:none;}
+  .tab-btn{padding:14px 16px;border:none;background:none;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;color:var(--text3);cursor:pointer;white-space:nowrap;border-bottom:2.5px solid transparent;margin-bottom:-1px;transition:all .2s;}
+  .tab-btn.active{color:var(--brand);border-bottom-color:var(--brand);}
+
+  #lista{padding:16px;display:flex;flex-direction:column;gap:12px;max-width:700px;margin:0 auto;}
+
+  .frete-card{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow-sm);overflow:hidden;border:1px solid var(--border);transition:box-shadow .2s;}
+  .frete-card:hover{box-shadow:var(--shadow);}
+
+  .frete-card-header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px;}
+  .frete-pessoa{display:flex;align-items:center;gap:10px;}
+  .frete-avatar{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:700;font-size:14px;color:white;flex-shrink:0;}
+  .frete-pessoa-info .fname{font-weight:500;font-size:14px;color:var(--text);}
+  .frete-pessoa-info .fsub{font-size:11px;color:var(--text3);margin-top:1px;}
+
+  .status-badge{font-size:11px;font-weight:600;padding:4px 10px;border-radius:100px;white-space:nowrap;}
+  .status-aguardando{background:#FEF9C3;color:#854D0E;}
+  .status-aceito{background:#DBEAFE;color:#1D4ED8;}
+  .status-em_transito{background:#FFF1EB;color:var(--brand);}
+  .status-concluido{background:var(--online-bg);color:var(--online);}
+  .status-cancelado{background:#FEE2E2;color:#991B1B;}
+  .status-pendente_confirmacao{background:#F3E8FF;color:#7C3AED;}
+
+  .frete-card-body{padding:0 16px 14px;display:flex;flex-direction:column;gap:8px;}
+  .frete-desc{background:var(--surface2);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--text2);line-height:1.4;}
+  .frete-desc strong{color:var(--text);font-weight:500;}
+
+  /* CONFIRMAÇÃO DUPLA */
+  .confirmacao-box{background:#F3E8FF;border:1px solid #DDD6FE;border-radius:12px;padding:12px 14px;}
+  .confirmacao-title{font-size:12px;font-weight:600;color:#7C3AED;margin-bottom:8px;}
+  .confirmacao-checks{display:flex;gap:10px;margin-bottom:10px;}
+  .check-item{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);}
+  .check-icon{font-size:14px;}
+  .btn-confirmar{width:100%;padding:10px;border-radius:10px;border:none;background:#7C3AED;color:white;font-family:'Syne',sans-serif;font-weight:700;font-size:13px;cursor:pointer;transition:background .2s;}
+  .btn-confirmar:hover{background:#6D28D9;}
+  .btn-confirmar:disabled{background:var(--text3);cursor:not-allowed;}
+
+  .frete-acoes{display:flex;gap:8px;margin-top:4px;}
+  .btn-acao{flex:1;padding:9px;border-radius:10px;border:none;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:500;cursor:pointer;transition:all .2s;text-align:center;}
+  .btn-avaliar{background:var(--brand);color:white;}
+  .btn-avaliar:hover{background:var(--brand-dark);}
+  .btn-chat{background:var(--surface2);color:var(--text2);border:1px solid var(--border);}
+  .btn-chat:hover{background:var(--surface3);}
+  .btn-cancelar-frete{background:#FEE2E2;color:#991B1B;border:1px solid #FECACA;}
+  .btn-cancelar-frete:hover{background:#FECACA;}
+
+  .frete-card-footer{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 14px;border-top:1px solid var(--border);}
+  .frete-data{font-size:11px;color:var(--text3);}
+  .frete-valor{font-family:'Syne',sans-serif;font-weight:700;font-size:16px;color:var(--text);}
+  .frete-valor.sem-valor{font-size:12px;font-weight:400;color:var(--text3);}
+
+  /* AVALIAÇÃO EXIBIDA */
+  .avaliacao-box{background:var(--online-bg);border-radius:10px;padding:10px 12px;display:flex;align-items:center;gap:8px;}
+  .avaliacao-box .av-stars{color:#F59E0B;font-size:14px;}
+  .avaliacao-box .av-text{font-size:12px;color:var(--online);}
+
+  .empty-state{text-align:center;padding:48px 20px;}
+  .empty-state .eicon{font-size:40px;margin-bottom:14px;}
+  .empty-state h3{font-family:'Syne',sans-serif;font-weight:700;font-size:18px;color:var(--text);margin-bottom:8px;}
+  .empty-state p{font-size:13px;color:var(--text2);line-height:1.5;margin-bottom:20px;}
+  .btn-cta{display:inline-block;padding:11px 28px;border-radius:100px;background:var(--brand);color:white;font-family:'Syne',sans-serif;font-weight:700;font-size:14px;text-decoration:none;}
+  .btn-cta:hover{background:var(--brand-dark);}
+
+  /* MODAL AVALIAÇÃO */
+  #modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:300;display:none;align-items:flex-end;justify-content:center;}
+  #modal-overlay.open{display:flex;}
+  #modal-box{background:var(--surface);border-radius:24px 24px 0 0;width:100%;max-width:500px;padding:24px;animation:slideUp .3s ease;}
+  @keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+  .modal-title{font-family:'Syne',sans-serif;font-weight:700;font-size:18px;color:var(--text);margin-bottom:4px;}
+  .modal-sub{font-size:13px;color:var(--text2);margin-bottom:20px;}
+  .stars-input{display:flex;gap:8px;justify-content:center;margin-bottom:20px;}
+  .star-btn{font-size:36px;cursor:pointer;transition:transform .15s;background:none;border:none;padding:4px;}
+  .star-btn:hover{transform:scale(1.2);}
+  .modal-textarea{width:100%;border:1.5px solid var(--border);border-radius:12px;padding:12px;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--text);resize:none;outline:none;min-height:80px;transition:border-color .2s;}
+  .modal-textarea:focus{border-color:var(--brand);}
+  .modal-textarea::placeholder{color:var(--text3);}
+  .modal-btns{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:16px;}
+  .btn-modal-cancelar{background:var(--surface2);border:none;border-radius:12px;padding:13px;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--text2);cursor:pointer;}
+  .btn-modal-enviar{background:var(--brand);border:none;border-radius:12px;padding:13px;font-family:'Syne',sans-serif;font-weight:700;font-size:14px;color:white;cursor:pointer;transition:background .2s;}
+  .btn-modal-enviar:hover{background:var(--brand-dark);}
+
+  #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(16px);background:#1A1917;color:white;padding:10px 20px;border-radius:100px;font-size:13px;opacity:0;pointer-events:none;transition:all .3s;z-index:400;white-space:nowrap;}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#FF5C1A">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FreteJá">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(()=>{});
+    }
+  </script>
+</head>
+<body>
+
+<div id="loading">
+  <div class="logo-big">Frete<span>Já</span></div>
+  <div class="spinner"></div>
+</div>
+
+<div id="toast"></div>
+
+<div id="header">
+  <div class="header-left">
+    <button class="back-btn" onclick="voltarTela()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="page-title">Meus Fretes</div>
+  </div>
+  <div class="logo">Frete<span>Já</span></div>
+</div>
+
+<div id="stats-bar">
+  <div class="stat-card">
+    <div class="snum" id="stat-total">0</div>
+    <div class="slbl">Total</div>
+  </div>
+  <div class="stat-card highlight">
+    <div class="snum" id="stat-concluidos">0</div>
+    <div class="slbl">Concluídos</div>
+  </div>
+  <div class="stat-card">
+    <div class="snum" id="stat-mes">0</div>
+    <div class="slbl">Este mês</div>
+  </div>
+</div>
+
+<div id="tabs">
+  <button class="tab-btn active" onclick="filtrar('todos')">Todos</button>
+  <button class="tab-btn" onclick="filtrar('aguardando')">Aguardando</button>
+  <button class="tab-btn" onclick="filtrar('em_transito')">Em trânsito</button>
+  <button class="tab-btn" onclick="filtrar('pendente_confirmacao')">Confirmar</button>
+  <button class="tab-btn" onclick="filtrar('concluido')">Concluídos</button>
+  <button class="tab-btn" onclick="filtrar('cancelado')">Cancelados</button>
+</div>
+
+<div id="lista"></div>
+
+<!-- MODAL AVALIAÇÃO -->
+<div id="modal-overlay" onclick="fecharModal(event)">
+  <div id="modal-box">
+    <div class="modal-title">⭐ Avaliar fretante</div>
+    <div class="modal-sub" id="modal-sub">Como foi o serviço?</div>
+    <div class="stars-input" id="stars-input">
+      <button class="star-btn" onclick="setStar(1)">☆</button>
+      <button class="star-btn" onclick="setStar(2)">☆</button>
+      <button class="star-btn" onclick="setStar(3)">☆</button>
+      <button class="star-btn" onclick="setStar(4)">☆</button>
+      <button class="star-btn" onclick="setStar(5)">☆</button>
+    </div>
+    <textarea class="modal-textarea" id="modal-comentario" placeholder="Deixe um comentário sobre o serviço (opcional)..."></textarea>
+    <div class="modal-btns">
+      <button class="btn-modal-cancelar" onclick="fecharModal()">Cancelar</button>
+      <button class="btn-modal-enviar" onclick="enviarAvaliacao()">Enviar avaliação ⭐</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://oyupvzpundamcqngxtnd.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95dXB2enB1bmRhbWNxbmd4dG5kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwNjkxMjYsImV4cCI6MjA5NTY0NTEyNn0.U8LlgzjTpGtpfnbcLXYyqOTcw3fwkb2-TTo5dPpUn3c';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const CORES = ['#E05C2A','#1D6B3E','#1E4A8C','#7B2D8C','#B45309','#0E7490'];
+const STATUS_LABEL = {
+  aguardando:'Aguardando', aceito:'Aceito', em_transito:'Em trânsito',
+  concluido:'Concluído', cancelado:'Cancelado', pendente_confirmacao:'Confirmar entrega'
+};
+
+let usuarioId = null, tipoUsuario = null, perfilId = null, fretanteId = null;
+let todosFretes = [], filtroAtivo = 'todos';
+let freteParaAvaliar = null, notaSelecionada = 0;
+let avaliacoesFeitas = new Set();
+
+window.addEventListener('DOMContentLoaded', async () => {
+  const { data:{ session } } = await sb.auth.getSession();
+  if (!session) { window.location.href = 'auth.html'; return; }
+  usuarioId = session.user.id;
+
+  const { data: perfil } = await sb.from('perfis').select('id,tipo,nome').eq('user_id', usuarioId).single();
+  tipoUsuario = perfil?.tipo || 'cliente';
+  perfilId = perfil?.id;
+
+  if (tipoUsuario === 'fretante') {
+    const { data: fr } = await sb.from('fretantes').select('id').eq('perfil_id', perfilId).single();
+    fretanteId = fr?.id;
+  }
+
+  await carregarAvaliacoes();
+  await carregarFretes();
+  esconderLoading();
+  escutarAtualizacoes();
+});
+
+async function carregarAvaliacoes() {
+  if (!perfilId) return;
+  try {
+    const { data } = await sb.from('avaliacoes').select('frete_id').eq('cliente_id', perfilId);
+    if (data) data.forEach(a => avaliacoesFeitas.add(a.frete_id));
+  } catch(e) {}
+}
+
+async function carregarFretes() {
+  try {
+    let data = [];
+
+    if (tipoUsuario === 'cliente') {
+      const { data: fretes } = await sb
+        .from('fretes')
+        .select(`*, fretantes(nome, veiculo, nota)`)
+        .eq('cliente_id', perfilId)
+        .order('created_at', { ascending: false });
+      data = fretes || [];
+
+    } else {
+      const { data: fretes } = await sb
+        .from('fretes')
+        .select(`*, perfis(nome)`)
+        .eq('fretante_id', fretanteId)
+        .order('created_at', { ascending: false });
+      data = fretes || [];
+    }
+
+    todosFretes = data;
+    atualizarStats();
+    renderLista(todosFretes);
+  } catch(e) {
+    console.warn('Fretes:', e.message);
+    renderLista([]);
+  }
+}
+
+function atualizarStats() {
+  const total = todosFretes.length;
+  const concluidos = todosFretes.filter(f => f.status === 'concluido').length;
+  const agora = new Date();
+  const mes = todosFretes.filter(f => {
+    const d = new Date(f.created_at);
+    return d.getMonth() === agora.getMonth() && d.getFullYear() === agora.getFullYear();
+  }).length;
+  document.getElementById('stat-total').textContent = total;
+  document.getElementById('stat-concluidos').textContent = concluidos;
+  document.getElementById('stat-mes').textContent = mes;
+}
+
+function filtrar(status) {
+  filtroAtivo = status;
+  document.querySelectorAll('.tab-btn').forEach((t,i) => {
+    const tabs = ['todos','aguardando','em_transito','pendente_confirmacao','concluido','cancelado'];
+    t.classList.toggle('active', tabs[i] === status);
+  });
+  const lista = status === 'todos' ? todosFretes : todosFretes.filter(f => f.status === status);
+  renderLista(lista);
+}
+
+function renderLista(fretes) {
+  const lista = document.getElementById('lista');
+  if (fretes.length === 0) {
+    lista.innerHTML = `<div class="empty-state">
+      <div class="eicon">📦</div>
+      <h3>Nenhum frete aqui</h3>
+      <p>${filtroAtivo === 'todos' ? 'Você ainda não fez nenhum frete.' : 'Nenhum frete com esse status.'}</p>
+      ${filtroAtivo === 'todos' ? `<a href="${tipoUsuario === 'cliente' ? 'frete-cliente.html' : 'frete-fretante.html'}" class="btn-cta">Ir para o mapa →</a>` : ''}
+    </div>`;
+    return;
+  }
+  lista.innerHTML = '';
+  fretes.forEach(f => lista.appendChild(criarCard(f)));
+}
+
+function criarCard(f) {
+  const cor = CORES[Math.abs((f.id || '').toString().charCodeAt(0) || 0) % CORES.length];
+  const nome = tipoUsuario === 'cliente'
+    ? (f.fretantes?.nome || 'Fretante')
+    : (f.perfis?.nome || 'Cliente');
+  const sub = tipoUsuario === 'cliente'
+    ? (f.fretantes?.veiculo || '—')
+    : 'Cliente';
+  const iniciais = nome.split(' ').slice(0,2).map(n=>n[0]).join('').toUpperCase();
+  const data = new Date(f.created_at).toLocaleDateString('pt-BR',{day:'2-digit',month:'short',year:'numeric'});
+  const hora = new Date(f.created_at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+
+  // Verifica se já avaliou
+  const jaAvaliou = avaliacoesFeitas.has(f.id);
+
+  // Box de confirmação dupla
+  let confirmacaoHTML = '';
+  const podeConfirmar = f.status === 'aceito' || f.status === 'em_transito' || f.status === 'pendente_confirmacao';
+  const clienteConfirmou = f.cliente_confirmou;
+  const fretanteConfirmou = f.fretante_confirmou;
+
+  if (podeConfirmar || f.status === 'pendente_confirmacao') {
+    const euConfirmei = tipoUsuario === 'cliente' ? clienteConfirmou : fretanteConfirmou;
+    const outroConfirmou = tipoUsuario === 'cliente' ? fretanteConfirmou : clienteConfirmou;
+    confirmacaoHTML = `
+      <div class="confirmacao-box">
+        <div class="confirmacao-title">🤝 Confirmar entrega</div>
+        <div class="confirmacao-checks">
+          <div class="check-item">
+            <span class="check-icon">${clienteConfirmou ? '✅' : '⏳'}</span>
+            <span>Cliente ${clienteConfirmou ? 'confirmou' : 'aguardando'}</span>
+          </div>
+          <div class="check-item">
+            <span class="check-icon">${fretanteConfirmou ? '✅' : '⏳'}</span>
+            <span>Fretante ${fretanteConfirmou ? 'confirmou' : 'aguardando'}</span>
+          </div>
+        </div>
+        ${!euConfirmei ? `<button class="btn-confirmar" onclick="confirmarEntrega('${f.id}')">✅ Confirmar entrega realizada</button>`
+        : `<button class="btn-confirmar" disabled>✅ Você já confirmou — aguardando o outro</button>`}
+      </div>`;
+  }
+
+  // Ações
+  let acoesHTML = '';
+  if (f.status === 'concluido' && tipoUsuario === 'cliente' && !jaAvaliou) {
+    acoesHTML = `<div class="frete-acoes">
+      <button class="btn-acao btn-avaliar" onclick="abrirAvaliacao('${f.id}','${f.fretante_id}','${nome}')">⭐ Avaliar fretante</button>
+      <button class="btn-acao btn-chat" onclick="window.location.href='frete-cliente.html'">🗺️ Mapa</button>
+    </div>`;
+  } else if (f.status === 'concluido' && jaAvaliou) {
+    acoesHTML = `<div class="avaliacao-box">
+      <span class="av-stars">★★★★★</span>
+      <span class="av-text">Você já avaliou este frete</span>
+    </div>`;
+  } else if (f.status === 'aguardando' && tipoUsuario === 'fretante') {
+    acoesHTML = `<div class="frete-acoes">
+      <button class="btn-acao btn-avaliar" onclick="aceitarFrete('${f.id}')">✅ Aceitar frete</button>
+      <button class="btn-acao btn-cancelar-frete" onclick="cancelarFrete('${f.id}')">✗ Recusar</button>
+    </div>`;
+  } else if (f.status === 'aceito' && tipoUsuario === 'fretante') {
+    acoesHTML = `<div class="frete-acoes">
+      <button class="btn-acao btn-avaliar" onclick="iniciarTransito('${f.id}')">🚛 Iniciar transporte</button>
+    </div>`;
+  }
+
+  const card = document.createElement('div');
+  card.className = 'frete-card';
+  card.id = 'frete-' + f.id;
+  card.innerHTML = `
+    <div class="frete-card-header">
+      <div class="frete-pessoa">
+        <div class="frete-avatar" style="background:${cor}">${iniciais}</div>
+        <div class="frete-pessoa-info">
+          <div class="fname">${nome}</div>
+          <div class="fsub">${sub}</div>
+        </div>
+      </div>
+      <div class="status-badge status-${f.status}">${STATUS_LABEL[f.status] || f.status}</div>
+    </div>
+    <div class="frete-card-body">
+      <div class="frete-desc"><strong>📝 Descrição:</strong> ${(f.descricao||'—').substring(0,120)}${(f.descricao||'').length>120?'...':''}</div>
+      ${confirmacaoHTML}
+      ${acoesHTML}
+    </div>
+    <div class="frete-card-footer">
+      <div class="frete-data">📅 ${data} às ${hora}</div>
+      <div class="frete-valor ${f.valor?'':'sem-valor'}">${f.valor ? 'R$ '+Number(f.valor).toFixed(2) : 'Valor a combinar'}</div>
+    </div>`;
+  return card;
+}
+
+// ── MENSAGEM DE SISTEMA NO CHAT ──────────────────────────
+async function enviarMsgSistema(fretanteId, mensagem) {
+  try {
+    await sb.from('mensagens').insert({
+      fretante_id: fretanteId,
+      remetente: 'sistema',
+      mensagem: mensagem
+    });
+  } catch(e) { console.warn('Msg sistema:', e.message); }
+}
+
+// ── AÇÕES DE STATUS ──────────────────────────────────────
+async function aceitarFrete(freteId) {
+  const f = todosFretes.find(x => x.id === freteId);
+  await sb.from('fretes').update({ status: 'aceito' }).eq('id', freteId);
+  await enviarMsgSistema(f.fretante_id,
+    '✅ Frete aceito pelo fretante! Em breve ele estará a caminho.');
+  showToast('✅ Frete aceito!');
+  await carregarFretes();
+}
+
+async function iniciarTransito(freteId) {
+  const f = todosFretes.find(x => x.id === freteId);
+  await sb.from('fretes').update({ status: 'em_transito' }).eq('id', freteId);
+  await enviarMsgSistema(f.fretante_id,
+    '🚛 Transporte iniciado! O fretante está a caminho com seu produto.');
+  showToast('🚛 Transporte iniciado!');
+  await carregarFretes();
+}
+
+async function cancelarFrete(freteId) {
+  if (!confirm('Recusar este frete?')) return;
+  const f = todosFretes.find(x => x.id === freteId);
+  await sb.from('fretes').update({ status: 'cancelado' }).eq('id', freteId);
+  await enviarMsgSistema(f.fretante_id,
+    '❌ Frete recusado pelo fretante. Por favor, tente outro fretante disponível.');
+  showToast('Frete recusado.');
+  await carregarFretes();
+}
+
+async function confirmarEntrega(freteId) {
+  const f = todosFretes.find(x => x.id === freteId);
+  const campo = tipoUsuario === 'cliente'
+    ? { cliente_confirmou: true }
+    : { fretante_confirmou: true };
+
+  const quem = tipoUsuario === 'cliente' ? 'Cliente' : 'Fretante';
+  await sb.from('fretes').update(campo).eq('id', freteId);
+  await enviarMsgSistema(f.fretante_id,
+    `✅ ${quem} confirmou a entrega! ${
+      tipoUsuario === 'cliente'
+        ? 'Aguardando confirmação do fretante.'
+        : 'Aguardando confirmação do cliente.'
+    }`);
+
+  // Verifica se os dois confirmaram para mandar msg final
+  const { data: freteAtual } = await sb.from('fretes').select('*').eq('id', freteId).single();
+  const ambosConfirmaram = freteAtual?.cliente_confirmou && freteAtual?.fretante_confirmou;
+  if (ambosConfirmaram) {
+    await enviarMsgSistema(f.fretante_id,
+      '🎉 Frete concluído com sucesso! Obrigado por usar o FreteJá. Não esqueça de avaliar o serviço!');
+  }
+
+  showToast('✅ Confirmação registrada!');
+  await carregarFretes();
+}
+
+// ── REALTIME ─────────────────────────────────────────────
+function escutarAtualizacoes() {
+  sb.channel('fretes-updates')
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'fretes' }, async payload => {
+      await carregarFretes();
+    })
+    .subscribe();
+}
+
+// ── AVALIAÇÃO ────────────────────────────────────────────
+function abrirAvaliacao(freteId, fretanteId, nomeFretante) {
+  freteParaAvaliar = { freteId, fretanteId };
+  notaSelecionada = 0;
+  document.getElementById('modal-sub').textContent = `Como foi o serviço de ${nomeFretante}?`;
+  document.querySelectorAll('.star-btn').forEach(b => { b.textContent='☆'; b.classList.remove('active'); });
+  document.getElementById('modal-comentario').value = '';
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function setStar(n) {
+  notaSelecionada = n;
+  document.querySelectorAll('.star-btn').forEach((b,i) => {
+    b.textContent = i < n ? '★' : '☆';
+    b.classList.toggle('active', i < n);
+  });
+}
+
+function fecharModal(e) {
+  if (e && e.target !== document.getElementById('modal-overlay')) return;
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+
+async function enviarAvaliacao() {
+  if (notaSelecionada === 0) { showToast('Selecione pelo menos 1 estrela!'); return; }
+  if (!freteParaAvaliar) return;
+  const comentario = document.getElementById('modal-comentario').value.trim();
+  try {
+    await sb.from('avaliacoes').insert({
+      frete_id: freteParaAvaliar.freteId,
+      fretante_id: freteParaAvaliar.fretanteId,
+      cliente_id: perfilId,
+      nota: notaSelecionada,
+      comentario: comentario || null
+    });
+    avaliacoesFeitas.add(freteParaAvaliar.freteId);
+    document.getElementById('modal-overlay').classList.remove('open');
+    showToast('⭐ Avaliação enviada! Obrigado.');
+    await carregarFretes();
+  } catch(e) { showToast('Erro ao enviar avaliação.'); }
+}
+
+// ── HELPERS ──────────────────────────────────────────────
+function voltarTela() {
+  window.location.href = tipoUsuario === 'fretante' ? 'frete-fretante.html' : 'frete-cliente.html';
+}
+
+function esconderLoading() {
+  const el = document.getElementById('loading');
+  el.style.opacity = '0';
+  setTimeout(() => el.style.display = 'none', 500);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>

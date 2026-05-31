@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FreteJá — Transporte fácil em Aracaju</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  * { margin:0;padding:0;box-sizing:border-box; }
+  body { font-family:'DM Sans',sans-serif;background:#0F0E0C;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;overflow:hidden; }
+  .bg-glow { position:fixed;inset:0;pointer-events:none; }
+  .bg-glow::before { content:'';position:absolute;top:-20%;left:-20%;width:60%;height:60%;background:radial-gradient(circle,rgba(255,92,26,.15) 0%,transparent 70%); }
+  .bg-glow::after { content:'';position:absolute;bottom:-20%;right:-20%;width:50%;height:50%;background:radial-gradient(circle,rgba(255,92,26,.08) 0%,transparent 70%); }
+  .container { position:relative;z-index:1;width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center;gap:36px; }
+  .logo { font-family:'Syne',sans-serif;font-weight:800;font-size:48px;color:#FF5C1A;letter-spacing:-2px;text-align:center; }
+  .logo span { color:white; }
+  .tagline { color:rgba(255,255,255,.35);font-size:13px;margin-top:4px;text-align:center; }
+  .cards { width:100%;display:flex;flex-direction:column;gap:12px; }
+  .card { width:100%;padding:22px;border-radius:22px;display:flex;align-items:center;gap:16px;cursor:pointer;text-decoration:none;border:1.5px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);transition:all .25s; }
+  .card:hover { transform:translateY(-3px);border-color:rgba(255,92,26,.4);background:rgba(255,92,26,.06);box-shadow:0 12px 40px rgba(255,92,26,.15); }
+  .card-icon { width:60px;height:60px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0; }
+  .card.cliente .card-icon { background:rgba(255,92,26,.15); }
+  .card.fretante .card-icon { background:rgba(22,163,74,.15); }
+  .card-text { flex:1; }
+  .card-title { font-family:'Syne',sans-serif;font-weight:700;font-size:19px;color:white; }
+  .card-sub { font-size:12px;color:rgba(255,255,255,.4);margin-top:3px;line-height:1.4; }
+  .card-arrow { color:rgba(255,255,255,.25);font-size:18px;transition:all .25s; }
+  .card:hover .card-arrow { transform:translateX(4px);color:rgba(255,92,26,.8); }
+  .pills { display:flex;gap:8px;flex-wrap:wrap;justify-content:center; }
+  .pill { background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.4);font-size:11px;padding:5px 12px;border-radius:100px; }
+  .footer { color:rgba(255,255,255,.18);font-size:12px; }
+  /* loading overlay */
+  #checking { position:fixed;inset:0;background:#0F0E0C;z-index:100;display:flex;align-items:center;justify-content:center; }
+  .spinner { width:28px;height:28px;border:3px solid rgba(255,92,26,.2);border-top-color:#FF5C1A;border-radius:50%;animation:spin .75s linear infinite; }
+  @keyframes spin{to{transform:rotate(360deg)}}
+</style>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#FF5C1A">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FreteJá">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(()=>{});
+    }
+  </script>
+</head>
+<body>
+<div id="checking"><div class="spinner"></div></div>
+<div class="bg-glow"></div>
+<div class="container" id="main" style="display:none">
+  <div>
+    <div class="logo">Frete<span>Já</span></div>
+    <div class="tagline">Transporte fácil em Aracaju · SE</div>
+  </div>
+  <div class="cards">
+    <a href="auth.html?tipo=cliente" class="card cliente">
+      <div class="card-icon">📦</div>
+      <div class="card-text">
+        <div class="card-title">Sou Cliente</div>
+        <div class="card-sub">Preciso transportar algo e quero um fretante próximo</div>
+      </div>
+      <div class="card-arrow">→</div>
+    </a>
+    <a href="auth.html?tipo=fretante" class="card fretante">
+      <div class="card-icon">🚛</div>
+      <div class="card-text">
+        <div class="card-title">Sou Fretante</div>
+        <div class="card-sub">Quero ficar online e receber clientes pelo mapa</div>
+      </div>
+      <div class="card-arrow">→</div>
+    </a>
+  </div>
+  <div class="pills">
+    <div class="pill">🔒 Login seguro</div>
+    <div class="pill">📍 GPS em tempo real</div>
+    <div class="pill">💬 Chat direto</div>
+    <div class="pill">⭐ Avaliações</div>
+  </div>
+  <div class="footer">FreteJá © 2025 · Aracaju, Sergipe</div>
+</div>
+
+<script>
+const sb = window.supabase.createClient(
+  'https://oyupvzpundamcqngxtnd.supabase.co',
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95dXB2enB1bmRhbWNxbmd4dG5kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwNjkxMjYsImV4cCI6MjA5NTY0NTEyNn0.U8LlgzjTpGtpfnbcLXYyqOTcw3fwkb2-TTo5dPpUn3c'
+);
+(async () => {
+  const { data:{ session } } = await sb.auth.getSession();
+  if (session) {
+    const { data: perfil } = await sb.from('perfis').select('tipo').eq('user_id', session.user.id).single();
+    const tipo = perfil?.tipo || 'cliente';
+    window.location.href = tipo === 'fretante' ? 'frete-fretante.html' : 'frete-cliente.html';
+    return;
+  }
+  document.getElementById('checking').style.display = 'none';
+  document.getElementById('main').style.display = 'flex';
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>FreteJá — Entrar ou Cadastrar</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --brand:#FF5C1A; --brand-dark:#CC4200; --brand-light:#FFF1EB;
+    --surface:#FFFFFF; --surface2:#F5F4F1; --surface3:#EDECE8;
+    --text:#1A1917; --text2:#6B6860; --text3:#A5A49F;
+    --border:rgba(26,25,23,0.12); --online:#16A34A;
+    --shadow:0 4px 32px rgba(0,0,0,0.13);
+    --radius:20px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { min-height:100vh; font-family:'DM Sans',sans-serif; background:#0F0E0C; }
+
+  /* BG */
+  .bg-glow { position:fixed;inset:0;pointer-events:none;z-index:0; }
+  .bg-glow::before { content:'';position:absolute;top:-10%;left:-10%;width:55%;height:55%;background:radial-gradient(circle,rgba(255,92,26,.18) 0%,transparent 70%); }
+  .bg-glow::after { content:'';position:absolute;bottom:-10%;right:-10%;width:45%;height:45%;background:radial-gradient(circle,rgba(255,92,26,.09) 0%,transparent 70%); }
+
+  /* WRAPPER */
+  #app { position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px; }
+
+  /* LOGO */
+  .logo-area { text-align:center;margin-bottom:32px; }
+  .logo { font-family:'Syne',sans-serif;font-weight:800;font-size:42px;color:var(--brand);letter-spacing:-2px;line-height:1; }
+  .logo span { color:white; }
+  .logo-sub { color:rgba(255,255,255,.35);font-size:13px;margin-top:6px; }
+
+  /* CARD */
+  .card { background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);width:100%;max-width:440px;overflow:hidden; }
+
+  /* TABS */
+  .tabs { display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--border); }
+  .tab { padding:16px;text-align:center;font-weight:500;font-size:14px;color:var(--text3);cursor:pointer;border:none;background:none;font-family:'DM Sans',sans-serif;transition:all .2s;border-bottom:2.5px solid transparent;margin-bottom:-1px; }
+  .tab.active { color:var(--brand);border-bottom-color:var(--brand); }
+
+  /* FORM AREA */
+  .form-area { padding:28px 24px; }
+  .form-section { display:none; }
+  .form-section.active { display:block; }
+
+  /* TIPO (cliente/fretante) */
+  .tipo-label { font-size:12px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px; }
+  .tipo-grid { display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:24px; }
+  .tipo-btn { padding:14px 10px;border-radius:14px;border:2px solid var(--border);background:var(--surface2);cursor:pointer;text-align:center;transition:all .2s;font-family:'DM Sans',sans-serif; }
+  .tipo-btn .tipo-icon { font-size:24px;margin-bottom:4px; }
+  .tipo-btn .tipo-name { font-size:13px;font-weight:500;color:var(--text2); }
+  .tipo-btn.selected { border-color:var(--brand);background:var(--brand-light); }
+  .tipo-btn.selected .tipo-name { color:var(--brand); }
+
+  /* INPUTS */
+  .field { margin-bottom:16px; }
+  .field label { display:block;font-size:12px;font-weight:600;color:var(--text2);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px; }
+  .field input, .field select {
+    width:100%;padding:12px 16px;border:1.5px solid var(--border);border-radius:12px;
+    font-family:'DM Sans',sans-serif;font-size:14px;color:var(--text);
+    background:var(--surface);outline:none;transition:border-color .2s;
+    appearance:none;
+  }
+  .field input:focus, .field select:focus { border-color:var(--brand); }
+  .field input::placeholder { color:var(--text3); }
+  .field-row { display:grid;grid-template-columns:1fr 1fr;gap:12px; }
+
+  /* FRETANTE EXTRAS */
+  #cadastro-fretante-fields { display:none; }
+  #cadastro-fretante-fields.show { display:block; }
+
+  /* DIVIDER */
+  .divider { display:flex;align-items:center;gap:10px;margin:20px 0; }
+  .divider::before,.divider::after { content:'';flex:1;height:1px;background:var(--border); }
+  .divider span { font-size:12px;color:var(--text3); }
+
+  /* BTN */
+  .btn-main { width:100%;padding:14px;border-radius:14px;border:none;background:var(--brand);color:white;font-family:'Syne',sans-serif;font-weight:700;font-size:16px;cursor:pointer;transition:background .2s,transform .1s;margin-top:4px; }
+  .btn-main:hover { background:var(--brand-dark); }
+  .btn-main:active { transform:scale(.98); }
+  .btn-main:disabled { background:var(--text3);cursor:not-allowed; }
+
+  /* ERRO / SUCESSO */
+  .msg-box { padding:12px 16px;border-radius:12px;font-size:13px;margin-bottom:16px;display:none; }
+  .msg-box.error { background:#FEF2F2;color:#991B1B;border:1px solid #FECACA;display:block; }
+  .msg-box.success { background:#F0FDF4;color:#166534;border:1px solid #BBF7D0;display:block; }
+
+  /* SPINNER no botão */
+  .btn-spinner { display:inline-block;width:16px;height:16px;border:2.5px solid rgba(255,255,255,.3);border-top-color:white;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-3px;margin-right:6px; }
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* TERMOS */
+  .terms { font-size:11px;color:var(--text3);text-align:center;margin-top:14px;line-height:1.5; }
+  .terms a { color:var(--brand);text-decoration:none; }
+
+  /* SUCESSO SCREEN */
+  #success-screen { display:none;text-align:center;padding:40px 24px; }
+  #success-screen .icon { font-size:52px;margin-bottom:16px; }
+  #success-screen h2 { font-family:'Syne',sans-serif;font-weight:700;font-size:22px;color:var(--text);margin-bottom:8px; }
+  #success-screen p { font-size:14px;color:var(--text2);line-height:1.5;margin-bottom:24px; }
+  .btn-go { display:inline-block;padding:13px 32px;border-radius:14px;background:var(--brand);color:white;font-family:'Syne',sans-serif;font-weight:700;font-size:15px;text-decoration:none;transition:background .2s; }
+  .btn-go:hover { background:var(--brand-dark); }
+
+  /* UPLOAD */
+  .upload-box { border:2px dashed var(--border);border-radius:12px;padding:16px;text-align:center;cursor:pointer;transition:all .2s;background:var(--surface2); }
+  .upload-box:hover { border-color:var(--brand);background:var(--brand-light); }
+  .upload-box.done { border-color:var(--online);background:var(--online-bg);border-style:solid; }
+  .upload-icon { font-size:24px;margin-bottom:6px; }
+  .upload-text { font-size:13px;font-weight:500;color:var(--text2); }
+  .upload-hint { font-size:11px;color:var(--text3);margin-top:3px; }
+  .upload-done-text { font-size:12px;font-weight:600;color:var(--online); }
+
+  /* CONFIRM EMAIL */
+  #confirm-screen { display:none;text-align:center;padding:40px 24px; }
+  #confirm-screen .icon { font-size:52px;margin-bottom:16px; }
+  #confirm-screen h2 { font-family:'Syne',sans-serif;font-weight:700;font-size:20px;color:var(--text);margin-bottom:8px; }
+  #confirm-screen p { font-size:13px;color:var(--text2);line-height:1.6;margin-bottom:20px; }
+  .email-highlight { font-weight:600;color:var(--brand); }
+  .btn-resend { background:none;border:1.5px solid var(--border);color:var(--text2);font-family:'DM Sans',sans-serif;font-size:13px;padding:10px 20px;border-radius:100px;cursor:pointer;transition:all .2s; }
+  .btn-resend:hover { border-color:var(--brand);color:var(--brand); }
+</style>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#FF5C1A">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FreteJá">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(()=>{});
+    }
+  </script>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<div id="app">
+  <div class="logo-area">
+    <div class="logo">Frete<span>Já</span></div>
+    <div class="logo-sub">Sua conta · acesso seguro</div>
+  </div>
+
+  <div class="card">
+
+    <!-- TABS LOGIN / CADASTRO -->
+    <div class="tabs" id="tabs-area">
+      <button class="tab active" onclick="trocarTab('login')">Entrar</button>
+      <button class="tab" onclick="trocarTab('cadastro')">Criar conta</button>
+    </div>
+
+    <!-- ── LOGIN ── -->
+    <div class="form-area" id="login-area">
+      <div class="form-section active" id="form-login">
+
+        <div class="msg-box" id="login-msg"></div>
+
+        <div class="field">
+          <label>E-mail</label>
+          <input type="email" id="login-email" placeholder="seu@email.com" autocomplete="email">
+        </div>
+        <div class="field">
+          <label>Senha</label>
+          <input type="password" id="login-senha" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')fazerLogin()">
+        </div>
+
+        <button class="btn-main" id="btn-login" onclick="fazerLogin()">Entrar</button>
+
+        <div class="terms" style="margin-top:16px;">
+          Esqueceu a senha? <a href="#" onclick="recuperarSenha()">Recuperar acesso</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── CADASTRO ── -->
+    <div class="form-area" id="cadastro-area" style="display:none">
+
+      <div class="msg-box" id="cadastro-msg"></div>
+
+      <!-- TIPO -->
+      <div class="tipo-label">Você é:</div>
+      <div class="tipo-grid">
+        <div class="tipo-btn selected" id="tipo-cliente" onclick="selecionarTipo('cliente')">
+          <div class="tipo-icon">📦</div>
+          <div class="tipo-name">Cliente</div>
+        </div>
+        <div class="tipo-btn" id="tipo-fretante" onclick="selecionarTipo('fretante')">
+          <div class="tipo-icon">🚛</div>
+          <div class="tipo-name">Fretante</div>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label>Nome</label>
+          <input type="text" id="cad-nome" placeholder="Seu nome" autocomplete="given-name">
+        </div>
+        <div class="field">
+          <label>Sobrenome</label>
+          <input type="text" id="cad-sobrenome" placeholder="Sobrenome" autocomplete="family-name">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Telefone</label>
+        <input type="tel" id="cad-telefone" placeholder="(79) 99999-9999" autocomplete="tel">
+      </div>
+
+      <div class="field">
+        <label>E-mail</label>
+        <input type="email" id="cad-email" placeholder="seu@email.com" autocomplete="email">
+      </div>
+
+      <div class="field">
+        <label>Senha</label>
+        <input type="password" id="cad-senha" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+      </div>
+
+      <!-- CAMPOS EXTRAS DO FRETANTE -->
+      <div id="cadastro-fretante-fields">
+        <div class="divider"><span>Dados pessoais</span></div>
+        <div class="field-row">
+          <div class="field">
+            <label>CPF</label>
+            <input type="text" id="cad-cpf" placeholder="000.000.000-00" maxlength="14" oninput="mascaraCPF(this)">
+          </div>
+          <div class="field">
+            <label>CNH (número)</label>
+            <input type="text" id="cad-cnh" placeholder="00000000000" maxlength="11">
+          </div>
+        </div>
+        <div class="field">
+          <label>WhatsApp</label>
+          <input type="tel" id="cad-whatsapp" placeholder="(79) 99999-9999" maxlength="15" oninput="mascaraTel(this)">
+        </div>
+
+        <div class="divider"><span>Dados do veículo</span></div>
+        <div class="field">
+          <label>Tipo de veículo</label>
+          <select id="cad-veiculo">
+            <option value="">Selecione o veículo...</option>
+            <option>Fiorino</option>
+            <option>Saveiro</option>
+            <option>Strada</option>
+            <option>Kombi Cargo</option>
+            <option>Van / Ducato</option>
+            <option>Caminhão Baú</option>
+            <option>Caminhão Aberto</option>
+            <option>Caminhonete</option>
+            <option>Moto (pequenas entregas)</option>
+            <option>Outro</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Ano do veículo</label>
+            <input type="number" id="cad-ano" placeholder="2020" min="1990" max="2025">
+          </div>
+          <div class="field">
+            <label>Placa</label>
+            <input type="text" id="cad-placa" placeholder="ABC-1234" style="text-transform:uppercase" maxlength="8">
+          </div>
+        </div>
+
+        <div class="divider"><span>📎 Documentos obrigatórios</span></div>
+        <div style="background:#FFF1EB;border:1px solid rgba(255,92,26,.2);border-radius:12px;padding:12px 14px;margin-bottom:16px;font-size:12px;color:#CC4200;line-height:1.5;">
+          ⚠️ Seus documentos serão analisados em até 24h. Você só poderá atender clientes após a aprovação.
+        </div>
+
+        <div class="field upload-field" id="upload-cnh-field">
+          <label>📄 Foto da CNH (frente)</label>
+          <div class="upload-box" onclick="document.getElementById('upload-cnh').click()">
+            <div class="upload-icon">📄</div>
+            <div class="upload-text">Toque para enviar a CNH</div>
+            <div class="upload-hint">JPG, PNG ou PDF • máx 5MB</div>
+          </div>
+          <input type="file" id="upload-cnh" accept="image/*,application/pdf" style="display:none" onchange="previewUpload(this,'upload-cnh-field')">
+        </div>
+
+        <div class="field upload-field" id="upload-cpf-field">
+          <label>📄 Foto do CPF ou RG</label>
+          <div class="upload-box" onclick="document.getElementById('upload-cpf').click()">
+            <div class="upload-icon">🪪</div>
+            <div class="upload-text">Toque para enviar o CPF/RG</div>
+            <div class="upload-hint">JPG, PNG ou PDF • máx 5MB</div>
+          </div>
+          <input type="file" id="upload-cpf" accept="image/*,application/pdf" style="display:none" onchange="previewUpload(this,'upload-cpf-field')">
+        </div>
+
+        <div class="field upload-field" id="upload-veiculo-field">
+          <label>📄 Documento do veículo (CRLV)</label>
+          <div class="upload-box" onclick="document.getElementById('upload-veiculo').click()">
+            <div class="upload-icon">🚗</div>
+            <div class="upload-text">Toque para enviar o CRLV</div>
+            <div class="upload-hint">JPG, PNG ou PDF • máx 5MB</div>
+          </div>
+          <input type="file" id="upload-veiculo" accept="image/*,application/pdf" style="display:none" onchange="previewUpload(this,'upload-veiculo-field')">
+        </div>
+
+        <div class="field upload-field" id="upload-foto-field">
+          <label>🤳 Selfie com a CNH</label>
+          <div class="upload-box" onclick="document.getElementById('upload-foto').click()">
+            <div class="upload-icon">🤳</div>
+            <div class="upload-text">Toque para enviar a selfie</div>
+            <div class="upload-hint">Segure a CNH ao lado do rosto • JPG ou PNG</div>
+          </div>
+          <input type="file" id="upload-foto" accept="image/*" capture="user" style="display:none" onchange="previewUpload(this,'upload-foto-field')">
+        </div>
+      </div>
+
+      <button class="btn-main" id="btn-cadastro" onclick="fazerCadastro()">Criar minha conta</button>
+
+      <div class="terms">
+        Ao criar sua conta você concorda com os <a href="#">Termos de Uso</a> e <a href="#">Política de Privacidade</a>
+      </div>
+    </div>
+
+    <!-- TELA DE CONFIRMAÇÃO DE E-MAIL -->
+    <div id="confirm-screen">
+      <div class="icon">📧</div>
+      <h2>Confirme seu e-mail</h2>
+      <p>Enviamos um link de confirmação para<br><span class="email-highlight" id="confirm-email-show">—</span><br><br>Clique no link para ativar sua conta e depois volte aqui para entrar.</p>
+      <button class="btn-resend" onclick="reenviarEmail()">Reenviar e-mail</button>
+      <div class="terms" style="margin-top:16px;"><a href="#" onclick="trocarTab('login');document.getElementById('confirm-screen').style.display='none';document.getElementById('tabs-area').style.display='';document.getElementById('login-area').style.display=''">Já confirmei → Entrar</a></div>
+    </div>
+
+    <!-- TELA DE SUCESSO PÓS LOGIN -->
+    <div id="success-screen">
+      <div class="icon" id="success-icon">🎉</div>
+      <h2 id="success-title">Bem-vindo!</h2>
+      <p id="success-msg">Redirecionando...</p>
+      <a href="#" class="btn-go" id="success-btn">Continuar →</a>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://oyupvzpundamcqngxtnd.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95dXB2enB1bmRhbWNxbmd4dG5kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwNjkxMjYsImV4cCI6MjA5NTY0NTEyNn0.U8LlgzjTpGtpfnbcLXYyqOTcw3fwkb2-TTo5dPpUn3c';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let tipoSelecionado = 'cliente';
+let emailCadastrado = '';
+
+// ── Verifica sessão ou captura token da URL ─────────────
+window.addEventListener('DOMContentLoaded', async () => {
+  // Captura token do hash da URL (vindo do e-mail de confirmação)
+  const hash = window.location.hash;
+  if (hash && hash.includes('access_token')) {
+    setLoadingAuth(true);
+    // Supabase JS lê o hash automaticamente e cria a sessão
+    const { data: { session }, error } = await sb.auth.getSession();
+    if (session) {
+      await redirecionarUsuario(session.user);
+      return;
+    }
+    // Se não pegou ainda, tenta um pequeno delay
+    setTimeout(async () => {
+      const { data: { session: s2 } } = await sb.auth.getSession();
+      if (s2) await redirecionarUsuario(s2.user);
+      else setLoadingAuth(false);
+    }, 1500);
+    return;
+  }
+
+  // Verifica sessão normal
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) {
+    await redirecionarUsuario(session.user);
+  }
+});
+
+function setLoadingAuth(on) {
+  // Mostra loading enquanto processa o token
+  document.getElementById('tabs-area').style.display = on ? 'none' : '';
+  document.getElementById('login-area').style.display = on ? 'none' : 'block';
+  if (on) {
+    const d = document.createElement('div');
+    d.id = 'auth-loading';
+    d.style.cssText = 'text-align:center;padding:48px 24px;';
+    d.innerHTML = `<div style="font-size:36px;margin-bottom:16px;">✅</div>
+      <h3 style="font-family:Syne,sans-serif;font-weight:700;font-size:18px;color:#1A1917;margin-bottom:8px;">E-mail confirmado!</h3>
+      <p style="font-size:13px;color:#6B6860;margin-bottom:20px;">Entrando na sua conta...</p>
+      <div style="width:24px;height:24px;border:3px solid rgba(255,92,26,.2);border-top-color:#FF5C1A;border-radius:50%;animation:spin .7s linear infinite;margin:0 auto;"></div>`;
+    document.querySelector('.card').appendChild(d);
+  }
+}
+
+// ── TABS ─────────────────────────────────────────────────
+function trocarTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', (i===0 && tab==='login') || (i===1 && tab==='cadastro'));
+  });
+  document.getElementById('login-area').style.display = tab==='login' ? 'block' : 'none';
+  document.getElementById('cadastro-area').style.display = tab==='cadastro' ? 'block' : 'none';
+  limparMsgs();
+}
+
+// ── TIPO ─────────────────────────────────────────────────
+function selecionarTipo(tipo) {
+  tipoSelecionado = tipo;
+  document.getElementById('tipo-cliente').classList.toggle('selected', tipo==='cliente');
+  document.getElementById('tipo-fretante').classList.toggle('selected', tipo==='fretante');
+  const extras = document.getElementById('cadastro-fretante-fields');
+  extras.classList.toggle('show', tipo==='fretante');
+}
+
+// ── LOGIN ─────────────────────────────────────────────────
+async function fazerLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const senha = document.getElementById('login-senha').value;
+
+  if (!email || !senha) { showMsg('login', 'Preencha e-mail e senha.', 'error'); return; }
+
+  setBtnLoading('btn-login', true, 'Entrando...');
+
+  const { data, error } = await sb.auth.signInWithPassword({ email, password: senha });
+
+  if (error) {
+    let msg = 'Erro ao entrar. Verifique suas credenciais.';
+    if (error.message.includes('Email not confirmed')) msg = 'Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada.';
+    if (error.message.includes('Invalid login')) msg = 'E-mail ou senha incorretos.';
+    showMsg('login', msg, 'error');
+    setBtnLoading('btn-login', false, 'Entrar');
+    return;
+  }
+
+  await redirecionarUsuario(data.user);
+}
+
+// ── CADASTRO ─────────────────────────────────────────────
+async function fazerCadastro() {
+  const nome = document.getElementById('cad-nome').value.trim();
+  const sobre = document.getElementById('cad-sobrenome').value.trim();
+  const tel = document.getElementById('cad-telefone').value.trim();
+  const email = document.getElementById('cad-email').value.trim();
+  const senha = document.getElementById('cad-senha').value;
+
+  if (!nome || !email || !senha) { showMsg('cadastro','Preencha nome, e-mail e senha.','error'); return; }
+  if (senha.length < 6) { showMsg('cadastro','A senha precisa ter pelo menos 6 caracteres.','error'); return; }
+
+  if (tipoSelecionado === 'fretante') {
+    const cpf = document.getElementById('cad-cpf').value.trim();
+    const cnh = document.getElementById('cad-cnh').value.trim();
+    const whatsapp = document.getElementById('cad-whatsapp').value.trim();
+    const veiculo = document.getElementById('cad-veiculo').value;
+    const placa = document.getElementById('cad-placa').value.trim();
+    const fileCnh = document.getElementById('upload-cnh').files[0];
+    const fileCpf = document.getElementById('upload-cpf').files[0];
+    const fileVeiculo = document.getElementById('upload-veiculo').files[0];
+    const fileFoto = document.getElementById('upload-foto').files[0];
+
+    if (!cpf) { showMsg('cadastro','Informe seu CPF.','error'); return; }
+    if (!cnh) { showMsg('cadastro','Informe o número da CNH.','error'); return; }
+    if (!whatsapp) { showMsg('cadastro','Informe seu WhatsApp.','error'); return; }
+    if (!veiculo) { showMsg('cadastro','Selecione o tipo de veículo.','error'); return; }
+    if (!placa) { showMsg('cadastro','Informe a placa do veículo.','error'); return; }
+    if (!fileCnh) { showMsg('cadastro','Envie a foto da sua CNH.','error'); return; }
+    if (!fileCpf) { showMsg('cadastro','Envie a foto do CPF ou RG.','error'); return; }
+    if (!fileVeiculo) { showMsg('cadastro','Envie o documento do veículo (CRLV).','error'); return; }
+    if (!fileFoto) { showMsg('cadastro','Envie a selfie com a CNH.','error'); return; }
+  }
+
+  setBtnLoading('btn-cadastro', true, 'Criando conta...');
+
+  // 1. Cria usuário no Auth
+  const { data: authData, error: authErr } = await sb.auth.signUp({
+    email, password: senha,
+    options: { data: { nome: nome + ' ' + sobre, tipo: tipoSelecionado } }
+  });
+
+  if (authErr) {
+    let msg = 'Erro ao criar conta: ' + authErr.message;
+    if (authErr.message.includes('already registered')) msg = 'Este e-mail já está cadastrado. Tente entrar.';
+    showMsg('cadastro', msg, 'error');
+    setBtnLoading('btn-cadastro', false, 'Criar minha conta');
+    return;
+  }
+
+  const userId = authData.user.id;
+  const nomeCompleto = nome + ' ' + sobre;
+
+  // 2. Cria perfil
+  await sb.from('perfis').insert({ user_id: userId, nome: nomeCompleto, telefone: tel, tipo: tipoSelecionado });
+
+  // 3. Se fretante, faz upload dos documentos e cria registro
+  if (tipoSelecionado === 'fretante') {
+    setBtnLoading('btn-cadastro', true, 'Enviando documentos...');
+
+    const cpf = document.getElementById('cad-cpf').value.trim();
+    const cnh = document.getElementById('cad-cnh').value.trim();
+    const whatsapp = document.getElementById('cad-whatsapp').value.trim();
+    const veiculo = document.getElementById('cad-veiculo').value;
+    const ano = document.getElementById('cad-ano').value;
+    const placa = document.getElementById('cad-placa').value.trim().toUpperCase();
+
+    // Upload dos arquivos
+    const uploadDoc = async (file, nome) => {
+      const ext = file.name.split('.').pop();
+      const path = `${userId}/${nome}.${ext}`;
+      const { error } = await sb.storage.from('documentos').upload(path, file, { upsert: true });
+      if (error) throw error;
+      const { data } = sb.storage.from('documentos').getPublicUrl(path);
+      return data?.publicUrl || path;
+    };
+
+    try {
+      const [urlCnh, urlCpf, urlVeiculo, urlFoto] = await Promise.all([
+        uploadDoc(document.getElementById('upload-cnh').files[0], 'cnh'),
+        uploadDoc(document.getElementById('upload-cpf').files[0], 'cpf'),
+        uploadDoc(document.getElementById('upload-veiculo').files[0], 'veiculo'),
+        uploadDoc(document.getElementById('upload-foto').files[0], 'foto'),
+      ]);
+
+      const { data: perfilData } = await sb.from('perfis').select('id').eq('user_id', userId).single();
+
+      await sb.from('fretantes').insert({
+        perfil_id: perfilData?.id,
+        nome: nomeCompleto,
+        telefone: tel,
+        whatsapp,
+        cpf,
+        cnh,
+        veiculo: veiculo + (ano ? ' ' + ano : ''),
+        placa,
+        nota: 5.0,
+        total_fretes: 0,
+        online: false,
+        status_cadastro: 'pendente',
+        doc_cnh_url: urlCnh,
+        doc_cpf_url: urlCpf,
+        doc_veiculo_url: urlVeiculo,
+        doc_foto_url: urlFoto,
+      });
+    } catch(e) {
+      showMsg('cadastro', 'Erro ao enviar documentos: ' + e.message, 'error');
+      setBtnLoading('btn-cadastro', false, 'Criar minha conta');
+      return;
+    }
+  }
+
+  emailCadastrado = email;
+
+  // Mostra tela de sucesso diferente para fretante
+  if (tipoSelecionado === 'fretante') {
+    document.getElementById('tabs-area').style.display = 'none';
+    document.getElementById('cadastro-area').style.display = 'none';
+    document.getElementById('confirm-screen').style.display = 'none';
+    const screen = document.getElementById('success-screen');
+    screen.style.display = 'block';
+    document.getElementById('success-icon').textContent = '⏳';
+    document.getElementById('success-title').textContent = 'Cadastro enviado!';
+    document.getElementById('success-msg').textContent = 'Seus documentos foram enviados e estão em análise. Em até 24h você receberá uma resposta por e-mail. Após aprovação, você poderá começar a atender clientes!';
+    document.getElementById('success-btn').textContent = 'Entrar na plataforma →';
+    document.getElementById('success-btn').href = 'frete-fretante.html';
+  } else {
+    document.getElementById('tabs-area').style.display = 'none';
+    document.getElementById('cadastro-area').style.display = 'none';
+    document.getElementById('confirm-email-show').textContent = email;
+    document.getElementById('confirm-screen').style.display = 'block';
+  }
+}
+
+// ── REDIRECIONAR ──────────────────────────────────────────
+async function redirecionarUsuario(user) {
+  // Busca tipo do perfil
+  const { data: perfil } = await sb.from('perfis').select('tipo,nome').eq('user_id', user.id).single();
+
+  const tipo = perfil?.tipo || user.user_metadata?.tipo || 'cliente';
+  const nome = perfil?.nome || user.user_metadata?.nome || 'Usuário';
+  const primeiroNome = nome.split(' ')[0];
+
+  // Salva sessão no localStorage para os outros HTMLs lerem
+  localStorage.setItem('freteja_user_id', user.id);
+  localStorage.setItem('freteja_tipo', tipo);
+  localStorage.setItem('freteja_nome', nome);
+
+  // Mostra tela de sucesso
+  document.getElementById('tabs-area').style.display = 'none';
+  document.getElementById('login-area').style.display = 'none';
+  document.getElementById('cadastro-area').style.display = 'none';
+  document.getElementById('confirm-screen').style.display = 'none';
+
+  const screen = document.getElementById('success-screen');
+  screen.style.display = 'block';
+
+  if (tipo === 'fretante') {
+    document.getElementById('success-icon').textContent = '🚛';
+    document.getElementById('success-title').textContent = `Olá, ${primeiroNome}!`;
+    document.getElementById('success-msg').textContent = 'Seu perfil de fretante está pronto. Toque em continuar para ficar online e receber clientes.';
+    document.getElementById('success-btn').textContent = 'Abrir app do fretante →';
+    document.getElementById('success-btn').href = 'frete-fretante.html';
+  } else {
+    document.getElementById('success-icon').textContent = '📦';
+    document.getElementById('success-title').textContent = `Olá, ${primeiroNome}!`;
+    document.getElementById('success-msg').textContent = 'Pronto! Agora você pode encontrar fretantes próximos a você no mapa.';
+    document.getElementById('success-btn').textContent = 'Encontrar fretante →';
+    document.getElementById('success-btn').href = 'frete-cliente.html';
+  }
+}
+
+// ── RECUPERAR SENHA ───────────────────────────────────────
+async function recuperarSenha() {
+  const email = document.getElementById('login-email').value.trim();
+  if (!email) { showMsg('login','Digite seu e-mail no campo acima primeiro.','error'); return; }
+
+  const { error } = await sb.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin + '/auth.html'
+  });
+
+  if (error) { showMsg('login','Erro ao enviar e-mail: ' + error.message,'error'); return; }
+  showMsg('login','E-mail de recuperação enviado! Verifique sua caixa de entrada.','success');
+}
+
+async function reenviarEmail() {
+  if (!emailCadastrado) return;
+  await sb.auth.resend({ type: 'signup', email: emailCadastrado });
+  alert('E-mail reenviado para ' + emailCadastrado);
+}
+
+// ── MÁSCARAS ──────────────────────────────────────────────
+function mascaraCPF(input) {
+  let v = input.value.replace(/\D/g,'');
+  v = v.replace(/(\d{3})(\d)/,'$1.$2');
+  v = v.replace(/(\d{3})(\d)/,'$1.$2');
+  v = v.replace(/(\d{3})(\d{1,2})$/,'$1-$2');
+  input.value = v;
+}
+
+function mascaraTel(input) {
+  let v = input.value.replace(/\D/g,'');
+  v = v.replace(/^(\d{2})(\d)/,'($1) $2');
+  v = v.replace(/(\d{5})(\d)/,'$1-$2');
+  input.value = v;
+}
+
+// ── PREVIEW UPLOAD ────────────────────────────────────────
+function previewUpload(input, fieldId) {
+  const field = document.getElementById(fieldId);
+  const box = field.querySelector('.upload-box');
+  if (input.files && input.files[0]) {
+    const file = input.files[0];
+    const sizeMB = (file.size / 1024 / 1024).toFixed(1);
+    if (file.size > 5 * 1024 * 1024) {
+      showMsg('cadastro', 'Arquivo muito grande. Máximo 5MB.', 'error');
+      input.value = '';
+      return;
+    }
+    box.classList.add('done');
+    box.innerHTML = `
+      <div class="upload-icon">✅</div>
+      <div class="upload-done-text">${file.name.substring(0,30)}</div>
+      <div class="upload-hint">${sizeMB}MB • Toque para trocar</div>`;
+    box.onclick = () => input.click();
+  }
+}
+
+// ── HELPERS ───────────────────────────────────────────────
+function showMsg(ctx, msg, tipo) {
+  const el = document.getElementById(ctx + '-msg');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = 'msg-box ' + tipo;
+}
+
+function limparMsgs() {
+  ['login-msg','cadastro-msg'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.textContent=''; el.className='msg-box'; }
+  });
+}
+
+function setBtnLoading(id, loading, label) {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  btn.disabled = loading;
+  btn.innerHTML = loading ? `<span class="btn-spinner"></span>${label}` : label;
+}
+</script>
+</body>
+</html>
